@@ -1,6 +1,7 @@
 // Estado do aluno (localStorage), progresso por drill, plano do dia e gravações (IndexedDB).
 import {eventosDoDrill, temposPorCompasso} from './musica.js';
 import * as C from './curso.js';
+import * as Ap from './aprender.js';
 
 const CHAVE = 'baixo-avancado.v1';
 export const hoje = (d = new Date()) => {
@@ -23,7 +24,7 @@ function padrao() {
 
 // Versão do formato dos dados. Mudou o formato: suba a versão e escreva a migração em migrar();
 // quem já usa o app abre e continua de onde estava.
-export const VERSAO = 5;
+export const VERSAO = 6;
 function migrar(s) {
 	const v = s.versao ?? 1;
 	if (v < 2) {
@@ -50,6 +51,16 @@ function migrar(s) {
 		// v5: braço pessoal (precisão por corda e casa, busca do jogo do braço, drills das regiões)
 		// e leitura corrida (rodadas com tipo)
 		s.braco ??= {pos: {}, busca: {}, drills: {}};
+	}
+	if (v < 6) {
+		// v6 (Radix 3): calibração do take cego, teste frio, vetos, escolha da semana, corpo, rodízios;
+		// banda viva, laboratório de som e palco
+		s.aprender ??= {calib: [], frio: {}, vetos: {}, escolhas: {}, corpo: {}, rodizios: []};
+		s.banda ??= {sessoes: []};
+		s.som ??= {labs: [], rotulos: []};
+		s.palco ??= {eventos: [], identidade: '', ancoras: {}};
+		// quem já tinha drills dominados entra com o teste frio marcado para daqui a 2 e 7 dias
+		for (const [id, p] of Object.entries(s.drills ?? {})) if ((p.aprovacoesMeta?.length ?? 0) >= 2) s.aprender.frio[id] ??= {desde: hoje(), d2: somar(hoje(), 2), d7: somar(hoje(), 7), feitos: {}};
 	}
 	s.versao = VERSAO;
 	return s;
@@ -260,7 +271,8 @@ export function registrarTake(d, bpm, res) {
 	if (res.aprovado) {
 		if (naMeta) {
 			if (!p.aprovacoesMeta.includes(data)) p.aprovacoesMeta.push(data);
-			mensagem = p.aprovacoesMeta.length >= 2 ? 'Dominado. Entra na revisão espaçada.' : 'Aprovado na meta. Repita outro dia para dominar.';
+			mensagem = p.aprovacoesMeta.length >= 2 ? 'Dominado. Daqui a 2 e 7 dias ele volta frio, em outro tom: aí fica consolidado.' : 'Aprovado na meta. Repita outro dia para dominar.';
+			if (p.aprovacoesMeta.length >= 2) Ap.agendarFrio(d);
 			p.bpm = meta;
 		} else if ((passo > 0 && bpm >= p.bpm) || (passo < 0 && bpm <= p.bpm)) {
 			p.bpm = passo > 0 ? Math.min(meta, bpm + passo) : Math.max(meta, bpm + passo);
@@ -283,7 +295,8 @@ export function planoDoDia(data = hoje()) {
 	const itens = [];
 	const todos = todosDrills();
 	const ultimoTreino = (d) => estado.drills[d.id]?.historico?.at(-1)?.data ?? '0000';
-	const pendentes = (m) => (m ? m.drills.filter((d) => !dominado(d) && !d.aquecimento) : []);
+	const vetos = estado.aprender?.vetos ?? {};
+	const pendentes = (m) => (m ? m.drills.filter((d) => !dominado(d) && !d.aquecimento && !vetos[d.id]) : []);
 	const escolher = (lista) => [...lista].sort((a, b) => fracao(a) - fracao(b) || ultimoTreino(a).localeCompare(ultimoTreino(b)))[0];
 
 	const aquec = todos.filter((d) => d.aquecimento);
@@ -292,6 +305,19 @@ export function planoDoDia(data = hoje()) {
 		itens.push({tipo: 'drill', id: aquec[n].id, papel: 'Aquecimento', minutos: 5, semAvaliacao: false});
 	}
 	const usados = new Set(itens.map((i) => i.id));
+	// teste frio: o drill dominado volta sem aviso (no máximo 2 por dia)
+	for (const f of Ap.friosDoDia(data).slice(0, 2)) {
+		if (!drillPorId(f.id) || usados.has(f.id)) continue;
+		itens.push({tipo: 'drill', id: f.id, papel: `Teste frio (${f.etapa === 'd2' ? '2 dias' : '7 dias'})`, minutos: 4, frio: f.etapa});
+		usados.add(f.id);
+	}
+	// a escolha da semana vem antes das trilhas
+	const esc = estado.aprender?.escolhas?.[Ap.segunda(data)];
+	const de = esc && drillPorId(esc);
+	if (de && !dominado(de) && !usados.has(de.id)) {
+		itens.push({tipo: 'drill', id: de.id, papel: 'Sua escolha da semana', minutos: 10});
+		usados.add(de.id);
+	}
 	for (const tr of ['A', 'B']) {
 		const m = moduloAtivo(tr);
 		if (m && provaPendente(m)) {
@@ -300,14 +326,14 @@ export function planoDoDia(data = hoje()) {
 		}
 		// temporada: o drill de foco da semana vem primeiro, se ainda não estiver dominado
 		const f = C.focoDaSemana(tr);
-		const d = f && !dominado(f) && !usados.has(f.id) ? f : escolher(pendentes(m).filter((x) => !usados.has(x.id)));
+		const d = f && !dominado(f) && !usados.has(f.id) && !vetos[f.id] ? f : escolher(pendentes(m).filter((x) => !usados.has(x.id)));
 		if (d) {
 			itens.push({tipo: 'drill', id: d.id, papel: d === f ? `Foco da semana ${tr}` : `Principal ${tr}`, minutos: 10});
 			usados.add(d.id);
 		}
 	}
 	const ex = C.itemExame();
-	if (ex && min >= 20) itens.push(ex);
+	if (ex && min >= 20 && !corpoAlerta(data)) itens.push(ex);
 	if (min >= 45) {
 		for (const tr of ['A', 'B']) {
 			const d = escolher(pendentes(moduloAtivo(tr)).filter((x) => !usados.has(x.id)));
@@ -357,7 +383,21 @@ export function minutosDoDia(data = hoje()) {
 	let m = estado.config.minutos;
 	if (h.reducaoAte && data <= h.reducaoAte) m = Math.min(m, 20);
 	if (h.energia?.[data] === 'alta') m = Math.min(90, m + 15);
+	if (corpoAlerta(data)) m = Math.min(m, 15);
 	return m;
+}
+// corpo: dois "pesado" seguidos ou "dor" ontem/anteontem deixam o dia leve (15 min, sem exame)
+export function corpoAlerta(data = hoje()) {
+	const c = estado.aprender?.corpo ?? {};
+	const dias = Object.keys(c).filter((k) => k < data).sort().slice(-2);
+	if (dias.some((k) => c[k] === 'dor' && k >= somar(data, -2))) return 'dor';
+	if (dias.length === 2 && dias.every((k) => c[k] === 'pesado') && dias[1] >= somar(data, -2)) return 'pesado';
+	return null;
+}
+function somar(k, n) {
+	const d = new Date(`${k}T12:00:00`);
+	d.setDate(d.getDate() + n);
+	return d.toISOString().slice(0, 10);
 }
 // nivelamento: o plano de 30 min com uma etapa de cada eixo, marcado como o "antes" do aluno
 export function planoNivelamento() {
@@ -381,6 +421,19 @@ export function planoNivelamento() {
 export function refazerPlano() {
 	delete estado.planos[hoje()];
 	return planoDoDia();
+}
+// refaz o plano de hoje sem perder as etapas já feitas
+export function refazerPlanoMantendo() {
+	const antes = estado.planos[hoje()];
+	delete estado.planos[hoje()];
+	const p = planoDoDia();
+	if (antes) {
+		p.feitos = {...antes.feitos};
+		if (antes.modo) p.modo = antes.modo;
+		if (antes.nivelamento) p.nivelamento = antes.nivelamento;
+	}
+	salvar();
+	return p;
 }
 export function marcarFeito(chave, valor = true) {
 	const p = planoDoDia();

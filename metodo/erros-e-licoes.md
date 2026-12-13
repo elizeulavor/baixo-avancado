@@ -82,3 +82,16 @@ Cada linha: data, o que aconteceu, a regra que ficou.
 - **Braço em perspectiva:** com `transform-origin` no topo, `rotateX` positivo traz a parte de baixo para perto e o braço estoura a largura do celular. Negativo faz o braço sumir ao longe; a caixa continua com a altura antiga, então uma margem negativa tira o vazio embaixo.
 - **Drill gerado fora do programa:** `drillPorId` precisa achar o drill do braço (`estado.braco.drills`) com um módulo virtual, senão a tela do drill volta para o mapa. O voltar do drill e a etiqueta da trilha testam `modulo.virtual`.
 - **Pauta com 2 compassos numa linha fica pequena demais no celular:** em largura 380 o `layoutPartitura` põe um compasso por linha, e as notas ficam maiores.
+
+## 2026-12-13 · Radix 3 (as 5 fases)
+
+- **Teste frio só de drill agendado:** `?frio=` vindo de link sem agenda gravava "não ficou" num drill que nunca
+  foi dominado. A tela do drill só aceita o frio se `estado.aprender.frio[id]` existir.
+- **Ciclo de import `estado.js` ↔ `aprender.js` funciona** porque nenhum dos dois usa o outro no topo do
+  módulo, só dentro de funções. Não chame nada do outro na carga.
+- **Banda sem fone:** o microfone ouviria o bumbo e o Rhodes como nota. Sem fone, a bateria vai só com os
+  agudos filtrados (como nos jogos de groove) e o solista da conversa toca acima do dó central; a análise
+  descarta notas acima de midi 60.
+- **Duração de nota:** o `notasLivres` dá o fim como o próximo ataque, não o fim do som. O lab mede até
+  cair 20 dB do pico no envelope RMS.
+- **Abas no celular:** 4 rótulos longos num segmento estouram 375 px. Rótulos curtos e `overflow-x: auto`.

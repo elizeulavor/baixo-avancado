@@ -52,6 +52,17 @@ Fica em `estado.braco.drills` (fora do `programa.json`, módulo virtual "Braço 
 a mesma região mantém o id e o progresso. No `/revisar`, `estado.braco.pos["A:7"] = {n, e, dv}` mostra
 onde o aluno erra no braço.
 
+## Radix 3: aprender de verdade, banda, som, palco, laudo
+
+- **Teste frio:** drill dominado volta em 2 e 7 dias, sem aviso, em outro tom e andamento. Passou nos dois:
+  consolidado. No /revisar, a queda entre o melhor take do treino e o frio é a ilusão de fluência.
+- **Take cego:** `historico[].au` é a nota que o aluno se deu (1-5); `estado.aprender.calib` guarda a
+  calibração. Erro médio alto = o aluno não ouve o próprio take; isso vem antes de subir BPM.
+- **Vetos** (`estado.aprender.vetos`) e **escolha da semana** (`escolhas`): leia o motivo. Veto "dói" é assunto
+  de corpo, não de motivação. **Corpo** (`corpo`): dois "pesado" ou uma "dor" deixam o plano leve.
+- **Banda** (`estado.banda.sessoes`), **som** (`estado.som.labs`, `rotulos`) e **palco** (`estado.palco`) entram
+  no backup. A chave da API do laudo não entra (fica só no aparelho).
+
 ## Plano do dia (montado pelo app)
 
 | Minutos | Itens |

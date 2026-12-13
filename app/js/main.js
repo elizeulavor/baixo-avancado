@@ -19,6 +19,11 @@ import * as Tm from './telemetria.js';
 import * as C from './curso.js';
 import * as V from './video.js';
 import * as Br from './braco.js';
+import * as Ap from './aprender.js';
+import * as Bd from './banda.js';
+import * as Sm from './som.js';
+import * as Pc from './palco.js';
+import * as Ld from './laudo.js';
 import {fraseDoDia} from './frases.js';
 import {parseProgressao, parseLinha, conjuntoEscala, freqMidi, nomeMidi, nomePc, CORDAS, AFINACOES, gerarWalking, NOMES, ESCALAS} from './musica.js';
 
@@ -208,7 +213,7 @@ function comemorar(eventos, aprovado) {
 }
 
 // ---------- roteador ----------
-const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, exame: telaExame, portfolio: telaPortfolio, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a), braco: telaBraco};
+const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, exame: telaExame, portfolio: telaPortfolio, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a), braco: telaBraco, rodizio: telaRodizio, banda: (a) => Bd.tela(a), som: () => Sm.tela(), palco: () => Pc.tela(), laudo: () => Ld.tela()};
 let jaPintou = false;
 function ir() {
 	// volta sem culpa: o dia de volta que virou presença ganha o bônus; semana de 3 dias consertada
@@ -246,7 +251,7 @@ function irAgora() {
 	const [nome, arg] = caminho.split('/');
 	const params = new URLSearchParams(q);
 	(rotas[nome] ?? telaHoje)(arg, params);
-	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', exame: 'mapa', portfolio: 'perfil', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido', braco: 'mapa'}[nome] ?? nome;
+	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', exame: 'mapa', portfolio: 'perfil', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido', braco: 'mapa', rodizio: 'hoje', banda: 'ferramentas', som: 'ferramentas', palco: 'hoje', laudo: 'ferramentas'}[nome] ?? nome;
 	$$('nav a').forEach((a) => a.classList.toggle('ativo', a.getAttribute('href') === `#${aba}`));
 	window.scrollTo(0, 0);
 }
@@ -281,7 +286,7 @@ function proximoItem() {
 }
 function linkItem(i, sessao = true) {
 	const s = sessao ? 's' : '';
-	if (i.tipo === 'drill') return `#drill/${i.id}?${[s, i.revisao ? 'meta' : ''].filter(Boolean).join('&')}`;
+	if (i.tipo === 'drill') return `#drill/${i.id}?${[s, i.revisao ? 'meta' : '', i.frio ? `frio=${i.frio}` : ''].filter(Boolean).join('&')}`;
 	if (i.tipo === 'prova') return `#prova/${i.modulo}?${s}`;
 	if (i.tipo === 'exame') return `#exame/${i.nivel}?${s}`;
 	if (i.tipo === 'harmonia') return `#harmonia/${i.jogo}?${s}`;
@@ -397,6 +402,9 @@ function telaHoje() {
 		<h3>${esc(proj.nome)}</h3>
 		<div class="trilho-proj"><em style="width:${Math.round(proj.frac * 100)}%"></em><u style="left:${Math.round(Math.min(1, proj.esperado) * 100)}%"></u></div>
 		<span class="tl">${Math.round(proj.frac * 100)}% · a marca é onde você deveria estar hoje</span></a>` : `<a class="projeto vazio entra" href="#comeco?projeto"><span class="tl">PROJETO</span><h3>Defina um projeto com data</h3><span class="sub">Uma música inteira ou um módulo até uma data. É o que dá direção aos drills.</span></a>`}
+	${cartaoEscolha()}
+	${Pc.cartaoHoje()}
+	${E.corpoAlerta() ? `<div class="retorno entra pesado"><b>Dia leve: ${E.corpoAlerta() === 'dor' ? 'você marcou dor' : 'dois dias pesados seguidos'}.</b><span>Plano de 15 min, sem exame e sem forçar velocidade. Alongue antes.</span></div>` : ''}
 	${H.perguntarSubir() ? `<div class="pergunta entra"><b>7 dias, ${H.META_SEMANA}+ com presença.</b><span>Subir o plano de 20 para 30 minutos?</span><div class="botoes"><button class="botao" data-subir="0">Ficar em 20</button><button class="botao principal" data-subir="1">Subir para 30</button></div></div>` : ''}
 	<section class="armar entra">
 		${f.pct >= 1 || presente ? '' : `<div class="energia"><span class="tl">ENERGIA HOJE</span>${[['baixa', 'Baixa'], ['ok', 'Ok'], ['alta', 'Alta']].map(([k, t]) => `<button class="${en === k ? 'sel' : ''}" data-energia="${k}">${t}</button>`).join('')}</div>`}
@@ -413,7 +421,8 @@ function telaHoje() {
 	${precisaBackup() ? `<button class="aviso aviso-backup" id="bk-hoje"><b>💾 Seu progresso só existe neste celular.</b> ${E.estado.config.ultimoBackup ? `Último backup em ${E.estado.config.ultimoBackup}.` : 'Ainda sem backup.'} Toque para salvar no Google Drive, e-mail ou WhatsApp (1 toque).</button>` : ''}
 	<h2>${minimo ? 'Plano mínimo' : 'Etapas'}</h2>
 	<div class="missoes">${(minimo ? plano.itens.filter((i) => i === (planoMinimoItem(plano))) : plano.itens).map((i) => cartaoMissao(i, plano, prox)).join('')}</div>
-	<div class="botoes">${minimo ? '<button class="fantasma-btn" id="completo">Voltar ao plano completo</button>' : '<button class="fantasma-btn" id="refazer">Sortear outro plano</button>'}<button class="fantasma-btn" id="nivelar">Nivelamento (10 min)</button></div>`;
+	<div class="botoes">${minimo ? '<button class="fantasma-btn" id="completo">Voltar ao plano completo</button>' : '<button class="fantasma-btn" id="refazer">Sortear outro plano</button>'}<button class="fantasma-btn" id="nivelar">Nivelamento (10 min)</button><a class="fantasma-btn" href="#rodizio">Rodízio (15 min)</a></div>`;
+	$$('[data-escolha]').forEach((b) => (b.onclick = () => (Ap.escolher(b.dataset.escolha), telaHoje())));
 	$('#comecar').onclick = () => {
 		if (f.pct >= 1 || (minimo && f.feitos)) return (location.hash = '#fim');
 		if (!f.feitos) P.dizer(P.inicioTreino(plano, firmes), 'info');
@@ -537,6 +546,38 @@ function telaComeco(_, q) {
 			E.planoNivelamento();
 		}
 		location.hash = '#hoje';
+	};
+}
+
+// Escolha da semana: 3 propostas do treinador, você escolhe 1 (autonomia).
+function cartaoEscolha() {
+	if (Ap.escolhaDaSemana()) return '';
+	const ps = Ap.propostas();
+	if (ps.length < 2) return '';
+	return `<section class="escolha entra"><span class="tl">FOCO DA SEMANA · VOCÊ ESCOLHE</span><p class="peq">O escolhido vem primeiro no plano até domingo.</p>
+		${ps.map((x) => `<button class="opcao" data-escolha="${x.d.id}"><b>${esc(x.d.titulo)}</b><small>${esc(x.d.modulo.titulo)} · ${esc(x.porque)}</small></button>`).join('')}</section>`;
+}
+
+// Rodízio: 4 drills, 12 takes, troca a cada take, andamento e tom mudando a cada volta.
+function telaRodizio(arg, q) {
+	if (q?.has('fim')) {
+		const r = Ap.fimRodizio();
+		tela.innerHTML = `<a class="voltar" href="#hoje">‹ Hoje</a><h1>Rodízio</h1>${r ? `<div class="medidas"><div><span>Takes</span><b>${r.takes}</b></div>${r.voltas.map((v, i) => `<div><span>Volta ${i + 1}</span><b>${v != null ? Math.round(v) : '–'}</b></div>`).join('')}</div>
+			<p class="sub">${r.custo != null ? `Custo da troca: ${r.custo > 0 ? `${Math.round(r.custo)} pontos abaixo` : `${Math.round(-r.custo)} pontos acima`} da sua média em bloco nos mesmos drills.` : ''} Nota mais baixa que no bloco é o esperado: é a dificuldade que faz o treino ficar. O que importa é o teste frio, dias depois.</p>` : '<p class="sub">Nenhum rodízio em andamento.</p>'}
+			<div class="botoes"><a class="botao principal" href="#hoje">Voltar ao plano</a></div>`;
+		return;
+	}
+	const plano = E.planoDoDia();
+	const ids = [...new Set(plano.itens.filter((i) => i.tipo === 'drill' && !i.papel.startsWith('Aquec')).map((i) => i.id))];
+	for (const d of E.todosDrills().filter(E.dominado)) if (ids.length < 4 && !ids.includes(d.id)) ids.push(d.id);
+	const usar = ids.slice(0, 4).map(E.drillPorId).filter(Boolean);
+	tela.innerHTML = `<a class="voltar" href="#hoje">‹ Hoje</a><h1>Rodízio</h1>
+		<p class="sub">15 minutos, ${usar.length * 3} takes. Um take de cada drill e troca; a cada volta, o andamento e o tom mudam (normal; 8% mais lento e +2 semitons; 6% mais rápido e −2). Repetir 20 vezes o mesmo parece produtivo e some em 2 dias. Trocar custa nota agora e fica.</p>
+		<div class="missoes">${usar.map((d, k) => `<div class="missao entra"><div class="icone">${k + 1}</div><div><h3>${esc(d.titulo)}</h3><div class="meta-linha">${esc(d.modulo.titulo)} · ${E.progresso(d).bpm} BPM</div></div></div>`).join('')}</div>
+		<div class="botoes"><button class="principal grande" id="rod-ir" ${usar.length < 2 ? 'disabled' : ''}>▶ Começar o rodízio</button></div>`;
+	$('#rod-ir').onclick = () => {
+		const r = Ap.montarRodizio(usar.map((d) => d.id));
+		location.hash = `#drill/${r.lista[0].id}?rod=0`;
 	};
 }
 
@@ -880,7 +921,20 @@ function telaDrill(id, q) {
 	const modProva = provaDaTela(q);
 	const p = E.progresso(d);
 	let bpm = modProva ? modProva.bpm(d) : q.has('meta') ? d.bpm.meta : p.bpm;
-	const {eventos, info, tempos, tom: tomGerado, escala: escalaGerada} = E.montar(d);
+	let {eventos, info, tempos, tom: tomGerado, escala: escalaGerada} = E.montar(d);
+	// Radix 3: teste frio e rodízio mudam andamento e tom
+	const frio = !modProva && ['d2', 'd7'].includes(q.get('frio')) && E.estado.aprender?.frio?.[d.id] ? q.get('frio') : null;
+	const rodI = !modProva && q.has('rod') ? Number(q.get('rod')) : null;
+	const rod = rodI != null ? Ap.rodizio()?.lista?.[rodI] : null;
+	let transp = 0;
+	if (frio) ({bpm, transp} = Ap.variacaoFrio(d, frio));
+	if (rod) ((bpm = rod.bpm), (transp = rod.tr));
+	if (transp) {
+		const t = Ap.transpor(eventos, transp);
+		eventos = t.eventos;
+		transp = t.n;
+		if (transp) (tomGerado = null), (info = `${info ? `${info} · ` : ''}transposto ${transp > 0 ? '+' : ''}${transp} semitons`);
+	}
 	let oculto = !!d.oculto;
 	const ehLeitura = d.gerar?.tipo === 'leitura';
 	let vista = Lt.vista(ehLeitura);
@@ -904,6 +958,8 @@ function telaDrill(id, q) {
 	tela.innerHTML = `
 	${sessao ? `<div class="barra-sessao"><span>Treino</span><div class="pontos">${etapas.map((i) => `<i class="${plano.feitos[chave(i)] ? 'f' : i.id === d.id ? 'a' : ''}"></i>`).join('')}</div><a href="#hoje">Sair</a></div>` : `<a class="voltar" href="${modProva ? modProva.voltar : d.modulo.virtual ? '#braco' : `#modulo/${d.modulo.id}`}">‹ ${esc(modProva ? modProva.titulo : d.modulo.titulo)}</a>`}
 	<span class="etiqueta ${modProva ? 'prova' : d.modulo.trilha}">${modProva ? `${esc(modProva.titulo)} · etapa ${prova.etapa + 1} de ${prova.drills.length}${modProva.nota ? ` · nota ≥ ${modProva.nota}` : ''}` : d.modulo.virtual ? `Braço pessoal · gerado em ${d.gerado ?? ''}` : `Trilha ${d.modulo.trilha} · módulo ${E.programa.modulos.filter((m) => m.trilha === d.modulo.trilha).indexOf(d.modulo) + 1}`}</span>
+	${frio ? `<div class="faixa-r3 frio"><span class="tl">TESTE FRIO · ${frio === 'd2' ? '2 DIAS' : '7 DIAS'}</span><b>Sem aquecer, sem tocar antes. Um take só.</b><small>${bpm} BPM${transp ? `, ${transp > 0 ? '+' : ''}${transp} semitons` : ''}. Passou: fica consolidado.</small></div>` : ''}
+	${rod ? `<div class="faixa-r3 rod"><span class="tl">RODÍZIO · TAKE ${rodI + 1} DE ${Ap.rodizio().lista.length} · VOLTA ${rod.volta}</span><b>Um take e troca.</b><small>${bpm} BPM${transp ? `, ${transp > 0 ? '+' : ''}${transp} semitons` : ''}</small></div>` : ''}
 	<h1>${esc(d.titulo)}</h1>
 	<p class="objetivo">${esc(d.objetivo)}</p>
 	${d.instrucao ? `<p class="sub">${esc(d.instrucao)}</p>` : ''}
@@ -1029,7 +1085,7 @@ function telaDrill(id, q) {
 		await confirmarSaida();
 		$('#txt-saida').innerHTML = textoSaida();
 		await pronto;
-		gravarTake(d, eventos, tempos, bpm, cursor, {sessao, modProva});
+		gravarTake(d, eventos, tempos, bpm, cursor, {sessao, modProva, frio, rodI});
 	};
 	const reSaida = () => {
 		$('.linha-saida').innerHTML = `${chipSaida()}<span class="peq" id="txt-saida">${textoSaida()}</span>`;
@@ -1069,6 +1125,7 @@ function telaDrill(id, q) {
 	parar.push(pararTreino);
 	historicoDrill(d);
 	antesDepois(d);
+	if (!modProva && !d.modulo.virtual) blocoVeto(d);
 	if (ultimoResultado?.id === d.id && ultimoResultado.agora) {
 		mostrarResultado(ultimoResultado, d, {sessao, modProva});
 		ultimoResultado.agora = false;
@@ -1260,7 +1317,11 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	}
 	const fala = P.aposTake(d, res, {bpm, eventos: ev});
 	if (msgProva) fala.txt = `${msgProva} ${fala.txt}`;
-	ultimoResultado = {id: d.id, res, msg: msgProva ?? msg, takeId, eventos: ev, agora: true, lat, refinada, confiavel, bpmAntes, fala, bpm, tempos, marcos, semanaNova, video: !!vid};
+	const fr = ctxTela.frio ? Ap.resultadoFrio(d, ctxTela.frio, res) : null;
+	if (ctxTela.rodI != null) Ap.notaRodizio(ctxTela.rodI, res.nota);
+	const msgFrio = fr ? (fr.consolidado ? 'Teste frio aprovado: drill consolidado.' : fr.aprovado ? 'Teste frio aprovado. Falta o de 7 dias.' : 'Teste frio reprovado: volta em 2 dias.') : null;
+	ultimoResultado = {id: d.id, res, msg: msgFrio ?? msgProva ?? msg, takeId, eventos: ev, agora: true, lat, refinada, confiavel, bpmAntes, fala, bpm, tempos, marcos, semanaNova, video: !!vid,
+		frio: fr ? ctxTela.frio : null, consolidado: fr?.consolidado, rodI: ctxTela.rodI, cego: Ap.cegoAgora(d, !!mp), met: E.metricas(res)};
 	ir();
 	comemorar(ev, res.aprovado);
 }
@@ -1365,7 +1426,65 @@ function argsTake(d, eventos, tempos, bpm, take, ag, lat, confiavel) {
 	}};
 }
 
-function mostrarResultado(r, d, {sessao, modProva}) {
+// Take cego: antes da nota, você diz como acha que foi. A nota vem depois, com a diferença.
+function mostrarResultado(r, d, ctx) {
+	if (!r.cego || r.auto) return mostrarResultadoAgora(r, d, ctx);
+	const el = $('#resultado');
+	el.innerHTML = `<section class="cego entra"><span class="tl">TAKE CEGO</span><h3>Como foi?</h3><p class="peq">Antes do número: ouça o que ficou na cabeça. Tempo, notas, som.</p>
+		<div class="notas-auto">${[1, 2, 3, 4, 5].map((n) => `<button data-a="${n}"><b>${n}</b><small>${['travou', 'fraco', 'ok', 'bom', 'limpo'][n - 1]}</small></button>`).join('')}</div>
+		<button class="fantasma-btn" id="sem-cego">ver a nota direto</button></section>`;
+	$$('.notas-auto button').forEach((b) => (b.onclick = () => {
+		r.auto = Number(b.dataset.a);
+		Ap.registrarAuto(d, r.auto, r.res.nota);
+		mostrarResultadoAgora(r, d, ctx);
+	}));
+	$('#sem-cego').onclick = () => ((r.auto = -1), mostrarResultadoAgora(r, d, ctx));
+	setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 150);
+}
+// o que o take diz além da nota: a sua faixa pessoal, a sua percepção, o frio, o rodízio, o corpo
+function blocoAprender(r, d) {
+	const o = [];
+	if (r.auto > 0) {
+		const esp = Ap.NOTA_DE_AUTO[r.auto], dif = r.res.nota - esp;
+		const c = Ap.calibracao();
+		o.push(`<div class="calib"><span class="tl">SUA PERCEPÇÃO</span><b>Você disse ${r.auto} (≈${esp}); deu ${r.res.nota}.</b><small>${Math.abs(dif) <= 6 ? 'Ouvido calibrado.' : dif > 0 ? 'Foi melhor do que você ouviu.' : 'Foi pior do que você ouviu: escute o take.'}${c ? ` Nos últimos ${c.n}: erro médio de ${Math.round(c.erro)} pontos${Math.abs(c.vies) >= 5 ? `, você tende a se ${c.vies > 0 ? 'superestimar' : 'subestimar'}` : ''}.` : ''}</small></div>`);
+	}
+	const fx = r.met ? Ap.faixa(d, r.met) : null;
+	if (fx) o.push(`<div class="faixa-pessoal"><span class="tl">CONTRA O SEU NORMAL NESTE DRILL</span>${fx.map((m) => `<div class="${m.dentro ? '' : m.melhor ? 'melhor' : 'pior'}"><span>${m.nome}</span><b>${fmt(m.v, 1)} ${m.un}</b><small>${m.dentro ? 'na sua faixa' : m.melhor ? 'acima do seu normal' : 'abaixo do seu normal'} (${fmt(m.media, 1)} ± ${fmt(m.dp * 1.5, 1)})</small></div>`).join('')}</div>`);
+	if (r.frio) {
+		const q = Ap.quedaFrio(d);
+		o.push(`<div class="faixa-r3 frio"><span class="tl">TESTE FRIO</span><b>${r.consolidado ? 'Consolidado: ficou.' : r.res.aprovado ? 'Passou frio.' : 'Não ficou ainda.'}</b><small>${q != null ? `Do seu melhor no treino para o frio: ${q > 0 ? `−${q}` : `+${-q}`} pontos. ` : ''}${r.res.aprovado ? '' : 'É a ilusão de fluência medida: o drill volta em 2 dias.'}</small></div>`);
+	}
+	if (r.rodI != null) {
+		const rz = Ap.rodizio();
+		const prox = rz?.lista?.[r.rodI + 1];
+		o.push(`<div class="botoes">${prox ? `<a class="botao principal" href="#drill/${prox.id}?rod=${r.rodI + 1}">Rodízio: próximo (${r.rodI + 2}/${rz.lista.length}) ›</a>` : '<a class="botao principal" href="#rodizio?fim">Fim do rodízio ›</a>'}</div>`);
+	}
+	const takesHoje = Object.values(E.estado.drills).reduce((n, p) => n + (p.historico ?? []).filter((h) => h.data === E.hoje()).length, 0);
+	if (takesHoje >= 3 && !Ap.corpoHoje()) o.push(`<div class="corpo" id="corpo"><span class="tl">CORPO · 10 S</span><b>Mão, antebraço e ombro?</b><div class="botoes">${Object.entries(Ap.CORPO).map(([k, v]) => `<button data-corpo="${k}">${v}</button>`).join('')}</div><small>Dois dias "pesado" seguidos ou "dor" deixam o plano de amanhã leve (15 min, sem exame). Não é diagnóstico: dor que fica pede médico ou fisioterapeuta.</small></div>`);
+	return o.join('');
+}
+function ligarAprender() {
+	$$('[data-corpo]').forEach((b) => (b.onclick = () => {
+		Ap.marcarCorpo(b.dataset.corpo);
+		$('#corpo').innerHTML = `<span class="tl">CORPO</span><b>${b.dataset.corpo === 'ok' ? 'Anotado.' : b.dataset.corpo === 'dor' ? 'Anotado. Pare por hoje se a dor for aguda; amanhã o plano vem leve.' : 'Anotado. Se repetir amanhã, o plano seguinte vem leve.'}</b>`;
+	}));
+}
+function blocoVeto(d) {
+	const v = Ap.veto(d.id);
+	const el = document.createElement('div');
+	el.className = 'veto';
+	const pintar = () => {
+		const vv = Ap.veto(d.id);
+		el.innerHTML = vv ? `<span class="peq">Vetado em ${vv.data} (${esc(vv.motivo)}): fora do plano do dia.</span> <button class="fantasma-btn" data-veto="">desfazer</button>` : `<details><summary class="peq">Vetar este drill do plano</summary><div class="botoes">${Ap.MOTIVOS.map((m) => `<button data-veto="${m}">${m}</button>`).join('')}</div><p class="peq">O motivo vai para a revisão do treinador. Ninguém te impede; o padrão de vetos aparece no /revisar.</p></details>`;
+		el.querySelectorAll('[data-veto]').forEach((b) => (b.onclick = () => (Ap.vetar(d.id, b.dataset.veto || null), pintar())));
+	};
+	pintar();
+	$('#historico').after(el);
+	return v;
+}
+
+function mostrarResultadoAgora(r, d, {sessao, modProva}) {
 	const {res, msg, takeId, eventos = []} = r;
 	const el = $('#resultado');
 	const crit = res.itens.find((i) => i.nome === 'Regularidade do tempo')?.limite ?? 14;
@@ -1389,6 +1508,7 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 		<button id="denovo">● Gravar de novo</button>
 	</div>
 	${r.fala && P.escrito() ? `<div class="prof-inline"><b>Professor</b> ${esc(r.fala.txt)}</div>` : ''}
+	${blocoAprender(r, d)}
 	${blocoLaudo(r, d, crit)}
 	<div class="metricas">${res.itens.map((i) => {
 		const inv = ['Notas certas', 'Acentos', 'Notas fantasma', 'Crescendo', 'Pausas limpas', 'Legato'].includes(i.nome);
@@ -1416,6 +1536,7 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 	<section id="rev-video"></section>
 	</div>`;
 	$('#pacote').onclick = () => enviarPacote(takeId);
+	ligarAprender();
 	if (r.video) revisaoVideo(r, d, crit);
 	const ouvir = async () => {
 		const t = await E.lerTake(takeId);
@@ -2283,6 +2404,13 @@ function telaHarmonia(id, q) {
 }
 
 // ---------- Ferramentas ----------
+// Radix 3: as ferramentas novas vêm primeiro
+const EXTRAS_R3 = [
+	['#banda', '🎛', 'Banda viva', 'Baterista que reage, cifra cega, conversa com o solista, intenções'],
+	['#palco', '🎤', 'Palco', 'Evento com data e setlist, cartão da semana, âncora da temporada, platô'],
+	['#laudo', '✎', 'Laudo de IA', 'Opcional: o Claude lê os seus números e escreve o laudo da semana (sua chave da API)'],
+	['#som', '〰', 'Laboratório de som', 'Ataque, duração, ruído e brilho em 16 notas; trastejo aprendido com as suas marcas'],
+];
 function telaFerramentas(sub) {
 	const lista = {
 		metronomo: ['⏱', 'Metrônomo', 'Clique no 2 e 4, sumindo, 7/8, treino de velocidade', ferrMetronomo],
@@ -2296,7 +2424,7 @@ function telaFerramentas(sub) {
 	};
 	if (!lista[sub]) {
 		tela.innerHTML = `<div class="topo"><div><h1>Ferramentas</h1></div></div>
-		<div class="ladrilhos">${Object.entries(lista).map(([k, [ic, nome, desc]]) => `<a class="ladrilho entra ${k === 'leitura' ? 'destaque' : ''}" href="#ferramentas/${k}"><span class="ic">${ic}</span><div><b>${nome}</b><small>${desc}</small></div></a>`).join('')}</div>`;
+		<div class="ladrilhos">${EXTRAS_R3.map(([h, ic, nome, desc]) => `<a class="ladrilho entra destaque" href="${h}"><span class="ic">${ic}</span><div><b>${nome}</b><small>${desc}</small></div></a>`).join('')}${Object.entries(lista).map(([k, [ic, nome, desc]]) => `<a class="ladrilho entra ${k === 'leitura' ? 'destaque' : ''}" href="#ferramentas/${k}"><span class="ic">${ic}</span><div><b>${nome}</b><small>${desc}</small></div></a>`).join('')}</div>`;
 		return;
 	}
 	const [, nome, desc] = lista[sub];
@@ -3061,6 +3189,7 @@ function telaPerfil() {
 		<div class="form">
 			<label>Feedback <select id="pmodo">${Object.entries(P.MODOS).map(([k, v]) => `<option value="${k}" ${P.modo() === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
 			<label>Voz <select id="pvoz"><option value="">automática (a melhor do aparelho)</option>${P.listaVozes().map((v) => `<option ${c.vozProfessor === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>
+			<label>Take cego <select id="pcego">${[['nunca', 'nunca'], ['as-vezes', 'às vezes (1 em 3, depois 1 em 2)'], ['sempre', 'sempre']].map(([k, v]) => `<option value="${k}" ${Ap.modoCego() === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
 			<label>Velocidade da fala <select id="pvel">${[0.9, 1, 1.05, 1.15, 1.25].map((v) => `<option value="${v}" ${(c.velVoz ?? 1.05) === v ? 'selected' : ''}>${v === 1 ? 'normal' : `${v}×`}</option>`).join('')}</select></label>
 		</div>
 		<div class="botoes"><button id="ptestar">🔊 Testar o professor</button></div>
@@ -3082,6 +3211,7 @@ function telaPerfil() {
 		c.somClick = $('#ck').value;
 		c.metaSemanal = Number($('#cmeta').value) || undefined;
 		c.professor = $('#pmodo').value;
+		c.cego = $('#pcego').value;
 		c.vozProfessor = $('#pvoz').value;
 		c.velVoz = Number($('#pvel').value);
 		A.preferencias.click = c.somClick;
@@ -3199,6 +3329,10 @@ window.addEventListener('beforeinstallprompt', (e) => {
 	A.preferencias.entrada = E.estado.config.entrada ?? '';
 	Hm.usarGrooves(E.grooves);
 	Pm.instalar({tela, esc, comemorar, carregarYT, aoSair: (f) => parar.push(f)});
+	Bd.instalar({tela, esc, confirmarSaida, aoSair: (f) => parar.push(f)});
+	Sm.instalar({tela, esc, confirmarSaida, toast, aoSair: (f) => parar.push(f)});
+	Pc.instalar({tela, esc, toast});
+	Ld.instalar({tela, esc, toast});
 	G.instalar({tela, esc, anel, animar, comemorar, toast, modal, limpar, seguirTreino, medidorMic, mostrarContagem, chipSaida, ligarChipSaida, confirmarSaida, aoSair: (f) => parar.push(f)});
 	E.pontoDoDia(); // ponto de restauração do dia
 	ir();

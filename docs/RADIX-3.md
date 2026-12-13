@@ -139,3 +139,33 @@ gravado ainda, e os limiares da avaliação continuam validados só com som sint
 - O MediaPipe Hand com o braço do baixo na frente é incerto.
 - A latência de saída por Bluetooth inviabiliza o baterista que reage; ele pede fone com fio ou
   interface USB.
+
+## Feito (2026-12-13)
+
+As 5 fases entraram de uma vez, a pedido do aluno, antes do uso real. Estado `VERSAO` 6 (migração cria
+`aprender`, `banda`, `som`, `palco` e agenda o teste frio dos drills já dominados).
+
+1. **Aprender de verdade** (`js/aprender.js`): take cego (1 em 3, vira 1 em 2 quando a percepção acerta;
+   Perfil > Take cego), calibração, faixa pessoal (±1,5 dp dos 12 últimos takes), teste frio em +2 e +7 dias
+   (8% mais lento e +2 semitons; depois no BPM meta e −2), status "consolidado", rodízio de 4 drills e 12
+   takes (`#rodizio`), escolha da semana entre 3, veto com motivo, check-in de corpo (dois "pesado" ou "dor":
+   plano de 15 min sem exame). **Ficou de fora:** XP discreto sem combos e treinador com 1 mensagem por dia
+   (mexe no jogo inteiro; decidir com os dados de uso).
+2. **Banda viva** (`js/banda.js`, `#banda`): baterista segue / empurra / pergunta e resposta / dropout, com bolso
+   pedido (no tempo, ±20 ms) medido contra a grade, a bateria e o bumbo/caixa; cifra cega (ii-V-I, blues, ciclo
+   de dominantes, samba-canção em tom sorteado; acorde 1 compasso ou 1 tempo antes; 3 níveis); conversa
+   (respiros do solista, fill no 4º, metade das notas); 3 intenções com A/B cego.
+3. **Som** (`js/som.js`, `#som`): 16 notas, duração real (até −20 dB), variação de ataque, ruído entre notas,
+   centroide; comparação dedo/palheta/polegar; trastejo por vizinhos mais próximos sobre as marcas do aluno.
+   **Adiado:** pitch neural (só com ganho medido no `testar-real`).
+4. **Palco e pessoas** (`js/palco.js`, `#palco`): evento com data e setlist (prontidão 1-5), retrospectiva,
+   frase de identidade, cartão da semana (imagem 1080×1350 por Web Share), âncora da temporada (semana 1 e
+   12), platô (mediana de 4 semanas), restrição criativa por temporada.
+5. **Professor no bolso** (`js/laudo.js`, `#laudo`): laudo de IA com a chave da API do próprio aluno, guardada
+   só no aparelho; vai um resumo em números. A voz entre takes já existia. **Adiado:** mão pela câmera no
+   celular (o `maos.py` do estúdio cobre no PC).
+
+Verificado no navegador com baixo simulado (oscilador): take cego, teste frio, rodízio, cifra cega (100% das
+tônicas), lab de som (duração medida bate com a tocada), palco e cartão. **Não verificado:** tudo com baixo de
+verdade; baterista reagindo com fone com fio; a chamada real à API do laudo (o carregamento do SDK pelo esm.sh
+não foi testado aqui).

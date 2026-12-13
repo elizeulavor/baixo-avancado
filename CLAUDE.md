@@ -63,7 +63,10 @@ app/js/              musica.js (notação, geradores), analise.js (avaliação),
                      ritmo.js (jogos de groove), groove-ui.js, professor.js, frases.js, harmonia.js, treinador.js,
                      progmus.js (harmonia nas músicas), raiox.js (constelação do take, mão direita, antes e depois),
                      partitura.js (clave de fá em SVG), leitura.js (vista, olho à frente, Leitura relâmpago e corrida),
-                     video.js (vídeo junto do take), braco.js (braço pessoal: mapa de calor e drill da região)
+                     video.js (vídeo junto do take), braco.js (braço pessoal: mapa de calor e drill da região),
+                     aprender.js (take cego, faixa pessoal, teste frio, rodízio, vetos, corpo), banda.js (banda viva),
+                     som.js (laboratório de som e trastejo), palco.js (evento, cartão da semana, âncora, platô),
+                     laudo.js (laudo de IA com a chave do aluno)
 app/programa/        também repertorio.json (tirar de ouvido), progressoes.json (harmonia nas músicas) e curso.json
                      (níveis R4-R9; lógica em js/curso.js: exame, temporada de 12 semanas, prova da semana)
 docs/                ROTEIRO-COMERCIAL.md (caminho até multiusuário e assinatura)

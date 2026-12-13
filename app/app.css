@@ -915,3 +915,90 @@ body.em-take nav { display: none; }
 .tempos-corrida { display: flex; gap: 3px; align-items: flex-end; height: 46px; margin-top: 8px; }
 .tempos-corrida i { flex: 1; max-width: 14px; background: var(--ouro); border-radius: 2px 2px 0 0; opacity: 0.85; }
 .tempos-corrida i.lento { background: var(--fogo); }
+
+/* ---------- Radix 3, fase 1: aprender de verdade ---------- */
+.faixa-r3 { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; padding: 12px 14px; border-radius: var(--raio-p); background: var(--cartao2); border: 1px solid var(--linha2); }
+.faixa-r3 b { font-family: var(--titulo); font-size: 16px; }
+.faixa-r3 small { color: var(--suave); font-size: 13px; }
+.faixa-r3.frio { border-color: rgba(120, 190, 255, 0.45); background: linear-gradient(135deg, rgba(120, 190, 255, 0.12), var(--cartao2)); }
+.faixa-r3.rod { border-color: rgba(156, 140, 255, 0.45); background: linear-gradient(135deg, rgba(156, 140, 255, 0.12), var(--cartao2)); }
+.cego { margin: 16px 0; padding: 18px; border-radius: var(--raio); background: var(--cartao); border: 1px solid var(--linha2); text-align: center; }
+.cego h3 { font: 700 24px var(--titulo); margin: 6px 0 4px; }
+.notas-auto { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0 10px; }
+.notas-auto button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 0; border-radius: var(--raio-p); background: var(--cartao2); border: 1px solid var(--linha2); color: var(--texto); }
+.notas-auto b { font: 700 24px var(--titulo); }
+.notas-auto small { font-size: 11px; color: var(--suave); }
+.notas-auto button:active { background: var(--ouro); color: var(--ouro-txt); }
+.calib, .corpo { display: flex; flex-direction: column; gap: 3px; margin: 12px 0; padding: 12px 14px; border-radius: var(--raio-p); background: var(--cartao2); }
+.calib small, .corpo small { color: var(--suave); font-size: 13px; }
+.corpo .botoes { margin: 8px 0 4px; }
+.faixa-pessoal { display: grid; gap: 6px; margin: 12px 0; }
+.faixa-pessoal > div { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--cartao2); border-left: 3px solid var(--linha2); }
+.faixa-pessoal > div small { grid-column: 1 / -1; color: var(--suave); font-size: 12.5px; }
+.faixa-pessoal > div.melhor { border-left-color: var(--ok); }
+.faixa-pessoal > div.pior { border-left-color: var(--nok); }
+.escolha { margin: 12px 0; padding: 14px; border-radius: var(--raio); background: var(--cartao); border: 1px solid var(--linha); }
+.escolha .opcao { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 8px; padding: 12px 14px; text-align: left; border-radius: var(--raio-p); background: var(--cartao2); border: 1px solid var(--linha2); color: var(--texto); }
+.escolha .opcao small { color: var(--suave); }
+.retorno.pesado { border-left-color: #78beff; background: linear-gradient(90deg, rgba(120, 190, 255, 0.1), transparent); }
+.veto { margin: 14px 0; }
+.veto summary { cursor: pointer; }
+
+/* ---------- Radix 3, fase 2: banda viva ---------- */
+.banda-form { margin-top: 12px; }
+.banda-form input[type="number"] { width: 90px; }
+.palco-banda { margin: 14px 0; padding: 18px 14px; border-radius: var(--raio); background: radial-gradient(120% 90% at 50% 0%, rgba(245, 184, 74, 0.1), var(--cartao)); border: 1px solid var(--linha2); text-align: center; }
+.acorde-banda { font: 700 44px var(--titulo); min-height: 52px; letter-spacing: -0.02em; }
+.acorde-prox { color: var(--suave); font-size: 15px; min-height: 20px; }
+.estado-banda { font: 700 13px var(--titulo); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ouro); min-height: 18px; margin: 8px 0; }
+.tempos-banda { display: flex; justify-content: center; gap: 10px; margin: 8px 0; }
+.tempos-banda i { width: 14px; height: 14px; border-radius: 50%; background: var(--cartao3); transition: background 0.06s; }
+.tempos-banda i.a { background: var(--ouro); box-shadow: 0 0 12px var(--ouro); }
+.tira-banda { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; min-height: 14px; margin: 10px 0; }
+.tira-banda i { width: 14px; height: 14px; border-radius: 3px; background: var(--cartao3); }
+.tira-banda i.ok { background: var(--ok); } .tira-banda i.meio { background: var(--ouro); } .tira-banda i.ruim, .tira-banda i.invadiu { background: var(--nok); }
+.tira-banda i.quieto { background: transparent; border: 1px solid var(--linha2); }
+.leitura-banda { display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
+.leitura-banda b { font: 700 26px var(--titulo); }
+.leitura-banda span { color: var(--suave); font-size: 13px; }
+.grade-cifra { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+.grade-cifra span { display: flex; flex-direction: column; padding: 8px; border-radius: 10px; background: var(--cartao2); border-bottom: 3px solid var(--linha2); }
+.grade-cifra span.ok { border-bottom-color: var(--ok); } .grade-cifra span.ruim { border-bottom-color: var(--nok); }
+.grade-cifra small { color: var(--suave); }
+.tabela-banda { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabela-banda th, .tabela-banda td { padding: 8px 6px; border-bottom: 1px solid var(--linha); text-align: right; }
+.tabela-banda th:first-child, .tabela-banda td:first-child { text-align: left; }
+.lista-banda { display: grid; gap: 6px; }
+.lista-banda div { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: var(--cartao2); }
+
+/* ---------- Radix 3, fase 3: laboratório de som ---------- */
+.notas-lab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.notas-lab > * { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: var(--cartao2); border: 1px solid var(--linha2); color: var(--texto); font: 700 16px var(--titulo); }
+.notas-lab small { font: 400 11px var(--corpo); color: var(--suave); }
+.notas-lab i { font: 600 10.5px var(--corpo); font-style: normal; padding: 3px 7px; border-radius: 99px; background: var(--cartao3); color: var(--suave); }
+.notas-lab button[data-m="1"] i { background: var(--nok); color: #fff; }
+.notas-lab button[data-m="0"] i { background: var(--ok); color: #062; }
+.notas-lab .suspeita { border-color: var(--nok); box-shadow: 0 0 0 1px var(--nok); }
+.notas-lab .falta { opacity: 0.4; }
+
+/* ---------- Radix 3, fase 4: palco ---------- */
+.cartao-palco { margin: 12px 0; padding: 16px; border-radius: var(--raio); background: linear-gradient(135deg, rgba(156, 140, 255, 0.12), var(--cartao)); border: 1px solid rgba(156, 140, 255, 0.3); }
+.cartao-palco.vazio { background: var(--cartao); border-color: var(--linha2); }
+.cartao-palco .cab { display: flex; justify-content: space-between; }
+.cartao-palco h2 { margin: 8px 0 2px; }
+.setlist { display: grid; gap: 6px; margin: 12px 0; }
+.setlist > div { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--cartao2); }
+.estrelas-pronta { display: flex; gap: 2px; }
+.estrelas-pronta button { background: none; border: 0; padding: 4px; font-size: 16px; color: var(--cartao3); }
+.estrelas-pronta button.tem { color: var(--trilhaB); }
+.linha-add { display: flex; gap: 8px; }
+.linha-add input { flex: 1; }
+.retro textarea { min-height: 56px; }
+.link-palco { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin: 10px 0; padding: 12px 14px; border-radius: var(--raio-p); background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); text-decoration: none; }
+.link-palco b { font-size: 14px; font-weight: 600; }
+
+/* ---------- Radix 3, fase 5: laudo de IA ---------- */
+.laudo-ia { white-space: pre-wrap; line-height: 1.55; font-size: 15px; padding: 14px; border-radius: var(--raio-p); background: var(--cartao); border: 1px solid var(--linha2); }
+.json-laudo { max-height: 220px; overflow: auto; font: 11px var(--mono); background: var(--cartao2); padding: 10px; border-radius: 10px; white-space: pre-wrap; }
+#abas { overflow-x: auto; }
+#abas button { white-space: nowrap; padding-left: 10px; padding-right: 10px; font-size: 14px; }
