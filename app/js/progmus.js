@@ -127,6 +127,7 @@ export function tela(id) {
 		const fala = ok ? {tom: 'elogio', txt: `Isso: ${m.graus.join(', ')}.`} : {tom: 'correcao', txt: `Era ${m.graus.join(', ')}. ${m.explica.split('.')[0]}.`};
 		$('#retorno').innerHTML = `<div class="metrica ${ok ? 'ok' : 'nok'}"><div class="topo-m"><span>${ok ? '✓ Certo' : '✗ Não era essa'}</span><b class="peq">${H.esc(m.graus.join(' – '))}</b></div><small>${H.esc(m.explica)}${H.esc(cifras)}</small></div>
 		${P.escrito() ? `<div class="prof-inline"><b>Professor</b> ${H.esc(fala.txt)}</div>` : ''}
+		${comoPenso(m)}
 		<div class="botoes">${m.cifras ? '<button id="piano">▶ No piano</button><button id="groove">▶ Com groove</button>' : ''}${proxima(m) ? `<a class="botao principal" href="#progmus/${proxima(m).id}">Próxima música ›</a>` : '<a class="botao principal" href="#progmus">Todas ›</a>'}</div>`;
 		if (!P.escrito()) setTimeout(() => P.dizer(fala.txt, fala.tom), 400);
 		const acs = () => m.cifras.map((c) => parseAcorde(c.replace('♭', 'b')));
@@ -152,4 +153,88 @@ function lista(pr) {
 	<p class="objetivo">Progressões que voltam o tempo todo na música. Ouça o trecho no vídeo oficial e escolha os graus. Dica: ache a tônica cantando a nota em que a música "descansa", depois siga o baixo.</p>
 	${pr.niveis.map((n) => `<div class="cartao nivel-rep entra"><div class="topo-m"><div><span class="etiqueta B">Nível ${n.n}</span><h3>${H.esc(n.titulo)}</h3></div><b class="num">${pr.musicas.filter((m) => m.nivel === n.n && certa(m.id)).length}/${pr.musicas.filter((m) => m.nivel === n.n).length}</b></div><p class="sub">${H.esc(n.meta)}</p>
 		${pr.musicas.filter((m) => m.nivel === n.n).map((m) => `<a class="drill-linha" href="#progmus/${m.id}"><span class="est ${certa(m.id) ? 'dom' : ''}">${certa(m.id) ? '✓' : '○'}</span><span>${H.esc(m.titulo)} <span class="peq">· ${H.esc(m.artista)}</span></span><span class="peq">${m.graus.length} acordes</span></a>`).join('')}</div>`).join('')}`;
+}
+
+// ---------- "Como eu penso" (Radix 2, fase 3) ----------
+// Para cada acorde da progressão: a nota-alvo (nota de acorde antes de escala), a escala que eu
+// escolheria e o porquê, olhando para o acorde seguinte. É raciocínio de improvisador, não regra.
+const RAIZ = {I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11};
+function lerGrau(g) {
+	const r = /^(♭|#)?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(maj7|7|ø|°)?$/.exec(g);
+	if (!r) return null;
+	const rom = r[2];
+	const menor = rom === rom.toLowerCase();
+	const suf = r[3] ?? '';
+	return {g, alt: r[1] ?? '', rom: rom.toUpperCase(), menor, suf, dom: !menor && suf === '7', semi: (RAIZ[rom.toUpperCase()] + (r[1] === '♭' ? -1 : r[1] === '#' ? 1 : 0) + 12) % 12};
+}
+function escolha(a, prox, todos) {
+	const id = a.alt + a.rom;
+	const tonicaMenor = todos.some((x) => x && x.rom === 'I' && !x.alt && x.menor);
+	const vaiTonicaMenor = prox && prox.rom === 'I' && !prox.alt && prox.menor;
+	const vaiMenor = prox && prox.menor;
+	if (a.suf === 'ø') return ['lócrio ♮2', 'Meio-diminuto: é o ii de um ii–V menor. O lócrio cabe; a 9ª natural suaviza.'];
+	if (a.dom) {
+		if (id === '♭II') return ['lídio dominante', 'SubV: substitui o V7 a um trítono de distância. O lídio dominante dele tem as notas da alterada do V.'];
+		if (id === 'II' && !(prox && prox.rom === 'V' && !prox.menor)) return ['lídio dominante', 'II7 que não vai para o V (cor de bossa): a #11 é nota do tom, a 4ª natural chocaria.'];
+		if (id === 'V') return vaiTonicaMenor ? ['frígio dominante', `V7 resolvendo na tônica menor: a ♭9 e a ♭13 puxam para a 5ª e a 3ª de ${prox.g}.`] : ['mixolídio', `Dominante: a 7ª menor cai na 3ª de ${prox?.g ?? 'I'} por meio tom. Quer mais tensão antes de resolver: alterada.`];
+		if (vaiMenor) return ['frígio dominante', `Dominante secundário resolvendo em menor (${prox.g}): a ♭9 e a ♭13 puxam para notas do acorde seguinte.`];
+		if (id === 'I') return ['mixolídio', 'I7 é o V do IV: a 7ª menor da tônica é a ponte para o IV.'];
+		return ['mixolídio', `Dominante que resolve em maior: a 7ª menor cai na 3ª de ${prox?.g ?? 'I'} por meio tom. Quer mais tensão: alterada.`];
+	}
+	if (a.menor) {
+		if (id === 'I') return todos.some((x) => x && x.rom === 'IV' && !x.menor && !x.alt) ? ['dórico', 'O IV maior na música entrega a 6ª maior: a tônica é dórica.'] : ['eólio', 'Tônica menor: eólio. A 6ª menor é a cor; evite pousar nela no tempo forte.'];
+		if (id === 'II') return ['dórico', 'Modo natural do ii: a 6ª maior soa bem e prepara a 3ª do V.'];
+		if (id === 'III') return ['frígio', 'Modo natural do iii: a ♭2 só de passagem, nunca pousada.'];
+		if (id === 'VI') return ['eólio', 'Relativo menor: as notas do tom, com o centro no vi.'];
+		if (id === 'IV') return ['dórico', 'iv emprestado do menor paralelo: a ♭3 do iv (♭6 do tom) é a nota que faz a cor. Mire nela.'];
+		if (id === 'V') return prox && prox.rom === 'I' && prox.dom ? ['dórico', 'v7 indo para I7 é um ii–V para o IV: dórico.'] : ['eólio', 'v menor, sem sensível: eólio. É o que deixa o som modal, sem cadência forte.'];
+		return ['dórico', 'Acorde menor fora do campo: dórico é a escolha mais neutra.'];
+	}
+	// maiores
+	if (id === 'I') return ['jônio', 'Tônica: a 4ª natural raspa na 3ª. Nos tempos fortes fique em 1-3-5; para abrir o som, a #4 do lídio.'];
+	if (id === 'IV') return tonicaMenor ? ['mixolídio', 'IV maior com tônica menor é a marca do dórico: o mixolídio do IV tem as mesmas notas do dórico da tônica.'] : ['lídio', 'Modo natural do IV: a #4 é a sensível do tom e soa aberta, sem choque.'];
+	if (id === 'V') return vaiTonicaMenor || tonicaMenor ? ['frígio dominante', 'V maior no tom menor vem da menor harmônica: frígio dominante. A 3ª dele é a sensível da tônica.'] : ['mixolídio', 'Dominante do campo: a 4ª do mixolídio é a tônica; passe por ela, não pouse.'];
+	if (id === '♭VII') return ['mixolídio', 'Empréstimo do menor paralelo: o mixolídio do ♭VII tem as mesmas notas do eólio da tônica.'];
+	if (id === '♭VI') return ['lídio', 'Também emprestado do menor: o lídio do ♭VI é o eólio da tônica visto do ♭VI.'];
+	if (id === '♭III') return ['jônio', 'No tom menor, o ♭III é o relativo maior: mesmas notas do eólio.'];
+	if (id === 'III') return ['mixolídio ♭13', 'Maior fora do campo: a 3ª dele é a sensível do vi e é ela que dá a cor. Mire nela; o resto, notas do tom.'];
+	if (id === 'II') return ['mixolídio', 'Dominante secundário (V do V): a 3ª é a #4 do tom.'];
+	return ['jônio', 'Acorde maior emprestado: comece pelas notas do acorde e ouça qual 4ª e 7ª a música usa.'];
+}
+const LETRAS = 'CDEFGAB';
+const PC_LETRA = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
+function grafar(raiz, iv, passos) {
+	const l = raiz[0];
+	const pcR = (PC_LETRA[l] + (raiz[1] === '#' ? 1 : raiz[1] === 'b' ? -1 : 0) + 12) % 12;
+	const alvo = (pcR + iv) % 12;
+	const L = LETRAS[(LETRAS.indexOf(l) + passos) % 7];
+	let d = (alvo - PC_LETRA[L] + 12) % 12;
+	if (d > 6) d -= 12;
+	return L + (d === 1 ? '#' : d === 2 ? '##' : d === -1 ? 'b' : d === -2 ? 'bb' : '');
+}
+export function comoPenso(m) {
+	const gs = m.graus.map(lerGrau);
+	const raizTom = /^([A-G])([#b♭]?)/.exec(m.tom ?? '');
+	const pcTom = raizTom ? (('C D EF G A B'.indexOf(raizTom[1])) + (raizTom[2] === '#' ? 1 : raizTom[2] ? -1 : 0) + 12) % 12 : null;
+	// armadura com sustenidos ou bemóis, pela tônica (maior ou menor)
+	const sustenidos = raizTom && (raizTom[2] === '#' || (/m/.test((m.tom ?? '').slice(raizTom[0].length, raizTom[0].length + 1)) ? ['E', 'B'] : ['G', 'D', 'A', 'E', 'B']).includes(raizTom[1] + raizTom[2]));
+	const nomes = sustenidos ? ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] : ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+	const vistos = new Set();
+	const linhas = [];
+	gs.forEach((a, i) => {
+		if (!a) return;
+		const prox = gs.slice(i + 1).find(Boolean) ?? gs.find(Boolean);
+		const chave = `${a.g}>${prox?.g}`;
+		if (vistos.has(chave)) return;
+		vistos.add(chave);
+		const [esc, porque] = escolha(a, prox, gs);
+		const ter = a.menor || a.suf === 'ø' ? 3 : 4;
+		const set = a.suf === 'maj7' ? 11 : a.suf ? 10 : null;
+		// grafia pela letra: a 3ª de C é sempre um tipo de E, a 7ª um tipo de B
+		const raiz = m.cifras?.[i] ? /^([A-G][#b♭]?)/.exec(m.cifras[i])[1].replace('♭', 'b') : pcTom == null ? null : nomes[(pcTom + a.semi) % 12];
+		const nm = (iv, graus) => (raiz == null ? '' : ` ${grafar(raiz, iv, graus)}`);
+		const alvo = `3ª${nm(ter, 2)}${set != null ? ` · 7ª${nm(set, 6)}` : ''}`;
+		linhas.push(`<div class="penso"><div class="pg"><b>${H.esc(m.cifras?.[i] ?? a.g)}</b><span class="tl">${H.esc(a.g)}${prox ? ` → ${H.esc(prox.g)}` : ''}</span></div><div><span class="tl">ALVO</span> <b class="alvo">${H.esc(alvo)}</b> <b class="ouro">${H.esc(esc)}</b><small>${H.esc(porque)}</small></div></div>`);
+	});
+	return linhas.length ? `<section class="como-penso"><span class="tl">COMO EU PENSO · NOTA DE ACORDE ANTES DE ESCALA</span>${linhas.join('')}<p class="peq">É o raciocínio de quem improvisa sobre esta progressão, não a única resposta. Toque o alvo no tempo forte; a escala serve para chegar nele.</p></section>` : '';
 }

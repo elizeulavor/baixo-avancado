@@ -127,6 +127,21 @@
       ]
     },
     {
+      "id": "a7", "trilha": "A", "titulo": "Deslocamento e polirritmia",
+      "meta": "O pulso continua no lugar enquanto a frase anda: motivo deslocado, 3 contra 2, 4 contra 3 e compasso de 11.",
+      "drills": [
+        {"id": "a7-1", "titulo": "Motivo deslocado por semicolcheia", "objetivo": "A mesma figura começa uma semicolcheia depois a cada compasso, e o 1 não some.", "instrucao": "Conte as semicolcheias em voz baixa. O acento é da figura, não do tempo.", "linha": "A5>:8 A7:16 D5:16 r:4 A5>:8 A7:16 D5:16 r:4 | r:16 A5>:8 A7:16 D5:16 r:8. r:16 A5>:8 A7:16 D5:16 r:8. | r:8 A5>:8 A7:16 D5:16 r:8 r:8 A5>:8 A7:16 D5:16 r:8 | r:8. A5>:8 A7:16 D5:16 r:16 r:8. A5>:8 A7:16 D5:16 r:16", "bpm": {"inicio": 70, "meta": 110, "passo": 4}, "voltas": 2, "criterios": {"silencio": 18}, "dinamica": {"tipo": "acentos", "min": 4}},
+        {"id": "a7-2", "titulo": "Três contra dois", "objetivo": "Três notas iguais em dois tempos, depois de volta ao pulso, sem frear.", "instrucao": "Compasso de tercina de semínima, compasso de semínima. O clique não muda.", "linha": "(A5>:4t A5 A5)*2 | (A5:4)*4 | (D5>:4t D5 D5)*2 | (D5:4)*4", "bpm": {"inicio": 60, "meta": 104, "passo": 4}, "voltas": 2},
+        {"id": "a7-3", "titulo": "Quatro contra três em 3/4", "objetivo": "Quatro colcheias pontuadas no compasso de 3, com o 1 de cada compasso no lugar.", "compasso": 3, "linha": "A5>:8. A5 A5 A5 | (A5:4)*3 | D5>:8. D5 D5 D5 | (D5:4)*3", "bpm": {"inicio": 66, "meta": 112, "passo": 4}, "voltas": 2},
+        {"id": "a7-4", "titulo": "Compasso 11/8 (3+3+3+2)", "objetivo": "O grupo de 2 no fim chega sem tropeço.", "compasso": "11/8", "grupos": [3, 3, 3, 2], "linha": "E0>:8 E3 E5 A0> A3 A5 D0> A5 A3 E5> E3 | A0>:8 A3 A5 D0> D2 D3 D5> D3 D2 A5> A3 | E0>:8 E3 E5 A0> A3 A5 D0> A5 A3 E5> E3 | D0>:8 A5 A3 A0> E5 E3 E5> E3 E0 E3> E5", "bpm": {"inicio": 90, "meta": 150, "passo": 5}, "voltas": 2, "dinamica": {"tipo": "acentos", "min": 4}}
+      ],
+      "desafios": [
+        "Toque a7-1 com o clique só no 1 (Ferramentas > Metrônomo).",
+        "Bata o pé no pulso e cante as tercinas de a7-2 antes de tocar.",
+        "Invente um motivo de 3 notas e desloque como em a7-1, gravando em Gravar livre."
+      ]
+    },
+    {
       "id": "a5", "trilha": "A", "titulo": "Slap I",
       "meta": "Polegar e pop no mesmo volume, oitavas, ghost de mão esquerda e hammer no meio do slap.",
       "drills": [
@@ -306,6 +321,19 @@
          "gerar": {"tipo": "ditado", "nivel": 2, "compassos": 2, "diario": true}, "oculto": true, "bpm": {"inicio": 66, "meta": 96, "passo": 3}, "voltas": 2}
       ],
       "desafios": ["Tire de ouvido 8 compassos da linha de baixo de uma música que você gosta e peça ao Claude para virar drill (comando /drill)."]
+    },
+    {
+      "id": "b7", "trilha": "B", "titulo": "Choro e baixarias",
+      "meta": "O baixo como segunda voz do choro: baixarias em semicolcheia que ligam os acordes, sétima no baixo e tom menor.",
+      "drills": [
+        {"id": "b7-1", "titulo": "Baixaria ligando os acordes", "objetivo": "As semicolcheias do fim do compasso caem na raiz do próximo por grau conjunto.", "compasso": 2, "linha": "A3:8 r:16 A3:16 D2:16 D0:16 A3:16 A2:16 | A0:8 r:16 A0:16 A4:16 D2:16 D3:16 A4:16 | A5:8 r:16 A5:16 D3:16 D2:16 D0:16 A0:16 | E3:8 r:16 E3:16 E7:16 A5:16 D3:16 A2:16", "progressao": "| C | A7 | Dm | G7 |", "bpm": {"inicio": 60, "meta": 96, "passo": 3}, "voltas": 2, "groove": "samba"},
+        {"id": "b7-2", "titulo": "Baixaria em tom menor", "objetivo": "Escala descendo até a sensível de cada acorde, sem correr nas semicolcheias.", "compasso": 2, "linha": "A5:16 D3 D2 D0 A3 D0 D2 D3 | D5:16 D3 D1 D0 A5 A3 A2 A1 | A0:16 A4 D2 D5 D3 D2 D0 A4 | A5:8 D3:8 D0:8 r:8", "progressao": "| Dm | Gm | A7 | Dm |", "bpm": {"inicio": 56, "meta": 92, "passo": 3}, "voltas": 2, "dinamica": {"tipo": "uniforme", "max": 4}},
+        {"id": "b7-3", "titulo": "Sétima no baixo: a descida", "objetivo": "A linha desce por semitom e tom enquanto a harmonia muda por cima.", "instrucao": "A primeira nota de cada compasso é a que importa: segure a semínima inteira.", "compasso": 2, "linha": "A3:4 D2:8 A3:8 | A1:4 D2:8 A1:8 | A0:4 A3:8 A0:8 | E4:4 A3:8 E4:8 | E3:4 A3:8 D2:8 | A0:4 A4:8 D2:8 | A5:4 D4:8 A3:8 | E3:4 E7:8 D3:8", "progressao": "| C | C7/Bb | F/A | Fm/Ab | C/G | A7 | D7 | G7 |", "bpm": {"inicio": 66, "meta": 104, "passo": 3}, "voltas": 2, "criterios": {"legato": 80}}
+      ],
+      "desafios": [
+        "Toque b7-1 trocando as quatro últimas semicolcheias de cada compasso por outra baixaria sua, chegando à mesma raiz.",
+        "Ouça um regional de choro e marque, na contagem, onde o violão de 7 cordas responde à melodia."
+      ]
     },
     {
       "id": "b6", "trilha": "B", "titulo": "Improviso e linguagem",

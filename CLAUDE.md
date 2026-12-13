@@ -62,7 +62,8 @@ app/js/              musica.js (notação, geradores), analise.js (avaliação),
                      ritmo.js (jogos de groove), groove-ui.js, professor.js, frases.js, harmonia.js, treinador.js,
                      progmus.js (harmonia nas músicas), raiox.js (constelação do take, mão direita, antes e depois),
                      partitura.js (clave de fá em SVG), leitura.js (vista, olho à frente, Leitura relâmpago)
-app/programa/        também repertorio.json (tirar de ouvido) e progressoes.json (harmonia nas músicas)
+app/programa/        também repertorio.json (tirar de ouvido), progressoes.json (harmonia nas músicas) e curso.json
+                     (níveis R4-R9; lógica em js/curso.js: exame, temporada de 12 semanas, prova da semana)
 docs/                ROTEIRO-COMERCIAL.md (caminho até multiusuário e assinatura)
 CONTINUIDADE.md      onde o projeto existe, como restaurar, como nunca perder o acesso
 metodo/              como o curso funciona, formato do drill, como a avaliação mede

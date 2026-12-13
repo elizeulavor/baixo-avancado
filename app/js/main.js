@@ -16,6 +16,7 @@ import * as R from './raiox.js';
 import * as P from './professor.js';
 import * as H from './habito.js';
 import * as Tm from './telemetria.js';
+import * as C from './curso.js';
 import {fraseDoDia} from './frases.js';
 import {parseProgressao, parseLinha, conjuntoEscala, freqMidi, nomeMidi, nomePc, CORDAS, AFINACOES, gerarWalking, NOMES, ESCALAS} from './musica.js';
 
@@ -187,7 +188,13 @@ function comemorar(eventos, aprovado) {
 	}
 	const nv = eventos.find((e) => e.tipo === 'nivel');
 	const pv = eventos.find((e) => e.tipo === 'prova');
-	if (aprovado || nv || pv) confete(nv || pv ? 140 : 60);
+	const xv = eventos.find((e) => e.tipo === 'exame');
+	if (aprovado || nv || pv || xv) confete(nv || pv || xv ? 160 : 60);
+	if (xv) setTimeout(() => {
+		A.somUI('nivel');
+		const prox = C.nivelAtual();
+		modal(`<p class="peq">EXAME APROVADO</p><div class="grande-num">${xv.nivel.id}</div><h3 style="margin-top:10px">${esc(xv.nivel.nome)}</h3><p class="sub">+1000 XP. ${prox ? `Agora: ${prox.id} · ${esc(prox.nome)}.` : 'Curso fechado.'}</p>`);
+	}, atraso + 900);
 	if (nv) setTimeout(() => {
 		A.somUI('nivel');
 		modal(`<p class="peq">NOVO NÍVEL</p><div class="grande-num">${nv.nivel}</div><h3 style="margin-top:10px">${esc(nv.titulo)}</h3><p class="sub">${nv.novoTitulo ? 'Novo título desbloqueado.' : `Faltam ${J.nivel().falta} XP para o próximo.`}</p>`);
@@ -199,7 +206,7 @@ function comemorar(eventos, aprovado) {
 }
 
 // ---------- roteador ----------
-const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a)};
+const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, exame: telaExame, portfolio: telaPortfolio, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a)};
 let jaPintou = false;
 function ir() {
 	// volta sem culpa: o dia de volta que virou presença ganha o bônus; semana de 3 dias consertada
@@ -218,7 +225,9 @@ function ir() {
 	const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	if (jaPintou && document.startViewTransition && !calmo && document.visibilityState === 'visible') {
 		try {
-			document.startViewTransition(pintar);
+			const vt = document.startViewTransition(pintar);
+			// troca rápida de tela pula a transição anterior: não é erro
+			for (const k of ['ready', 'finished', 'updateCallbackDone']) vt[k]?.catch(() => {});
 		} catch {}
 		setTimeout(pintar, 150);
 	} else pintar();
@@ -235,7 +244,7 @@ function irAgora() {
 	const [nome, arg] = caminho.split('/');
 	const params = new URLSearchParams(q);
 	(rotas[nome] ?? telaHoje)(arg, params);
-	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido'}[nome] ?? nome;
+	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', exame: 'mapa', portfolio: 'perfil', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido'}[nome] ?? nome;
 	$$('nav a').forEach((a) => a.classList.toggle('ativo', a.getAttribute('href') === `#${aba}`));
 	window.scrollTo(0, 0);
 }
@@ -272,6 +281,7 @@ function linkItem(i, sessao = true) {
 	const s = sessao ? 's' : '';
 	if (i.tipo === 'drill') return `#drill/${i.id}?${[s, i.revisao ? 'meta' : ''].filter(Boolean).join('&')}`;
 	if (i.tipo === 'prova') return `#prova/${i.modulo}?${s}`;
+	if (i.tipo === 'exame') return `#exame/${i.nivel}?${s}`;
 	if (i.tipo === 'harmonia') return `#harmonia/${i.jogo}?${s}`;
 	if (i.tipo === 'musica') return `#musica/${i.musica}?${s}`;
 	if (i.tipo === 'groove') return `#groove/dia?${s}`;
@@ -283,6 +293,7 @@ function seguirTreino() {
 }
 function xpPrevisto(i) {
 	if (i.tipo === 'prova') return 500;
+	if (i.tipo === 'exame') return 1000;
 	if (i.tipo === 'desafio') return 30;
 	if (i.tipo === 'harmonia') return 40;
 	if (i.tipo === 'groove') return 70;
@@ -352,6 +363,7 @@ function telaHoje() {
 	const diaN = H.diaDoCurso();
 	const frase = fraseDoDia(E.hoje(), {seq: E.sequencia(), parado: H.diasVazios() ?? 0});
 	const rt = retorno && H.TEXTO_RETORNO[retorno];
+	const tp = C.temporada();
 	const grade = H.grade();
 	tela.innerHTML = `
 	<div class="topo">
@@ -374,6 +386,8 @@ function telaHoje() {
 		</div>
 		<div class="eixos">${medidor('tempo', ex.tempo)}${medidor('notas', ex.notas)}${medidor('dinamica', ex.dinamica)}</div>
 	</section>
+	${tp ? `<a class="temporada mini entra" href="#mapa"><div class="cab"><span class="tl">TEMPORADA ${tp.n} · SEMANA ${tp.semana}/12${tp.nivel ? ` · ${tp.nivel}` : ''}</span><span class="tl">MAPA ›</span></div>
+		<div class="trilho-12">${[...Array(12)].map((_, i) => `<i class="${i + 1 < tp.semana ? 'f' : i + 1 === tp.semana ? 'a' : ''} ${i === 5 || i === 11 ? 'marco' : ''}"></i>`).join('')}</div><b>${esc(tp.info.tema)}</b></a>` : ''}
 	${rt ? `<div class="retorno entra ${retorno}"><b>${rt.t}</b><span>${rt.s}</span></div>` : ''}
 	${h.intencao ? `<p class="intencao entra"><span class="tl">SE… ENTÃO</span>${esc(E.frasePlano())}</p>` : ''}
 	${proj ? `<a class="projeto entra" href="#comeco?projeto">
@@ -542,6 +556,10 @@ function cartaoMissao(i, plano, prox) {
 		const mu = E.repertorio.musicas.find((x) => x.id === i.musica);
 		return `<a class="missao trilhaA entra ${feito ? 'feito' : ''}" href="${linkItem(i, false)}"><div class="icone">🎧</div><div><div class="papel">${esc(i.papel)} · ${i.minutos} min</div><h3>${esc(mu?.titulo)}</h3><div class="meta-linha">${esc(mu?.artista)} · nível ${mu?.nivel}</div></div><div class="lado"><span class="xp-tag">+${xpPrevisto(i)}</span></div></a>`;
 	}
+	if (i.tipo === 'exame') {
+		const n = C.nivel(i.nivel);
+		return `<a class="missao prova entra ${feito ? 'feito' : ''}" href="${linkItem(i, false)}"><div class="icone">◇</div><div><div class="papel">${esc(i.papel)} · ${i.minutos} min</div><h3>${esc(n?.id)} · ${esc(n?.nome)}</h3><div class="meta-linha">3 peças no BPM meta, nota ≥ ${C.notaExame(n)}</div></div><div class="lado"><span class="xp-tag">+1000</span></div></a>`;
+	}
 	if (i.tipo === 'prova') {
 		const m = E.programa.modulos.find((x) => x.id === i.modulo);
 		return `<a class="missao prova entra ${feito ? 'feito' : ''}" href="${linkItem(i, false)}"><div class="icone">🎓</div><div><div class="papel">${esc(i.papel)}</div><h3>${esc(m?.titulo)}</h3><div class="meta-linha">3 drills seguidos acima da meta</div></div><div class="lado"><span class="xp-tag">+500</span></div></a>`;
@@ -560,28 +578,6 @@ function cartaoMissao(i, plano, prox) {
 }
 
 // ---------- Mapa ----------
-let trilhaMapa = 'A';
-function telaMapa() {
-	const total = E.todosDrills().length;
-	const dom = E.todosDrills().filter(E.dominado).length;
-	const ativo = E.moduloAtivo(trilhaMapa);
-	const mods = E.programa.modulos.filter((m) => m.trilha === trilhaMapa);
-	tela.innerHTML = `<div class="topo"><div><div class="saudacao">${dom} de ${total} drills dominados</div><h1>Mapa</h1></div></div>
-	<div class="abas-trilha"><button data-t="A" class="${trilhaMapa === 'A' ? 'ativo' : ''}">Mão, tempo e groove</button><button data-t="B" class="${trilhaMapa === 'B' ? 'ativo' : ''}">Harmonia e linguagem</button></div>
-	<div class="caminho">${mods.map((m, k) => {
-		const pct = E.progressoModulo(m);
-		const est = E.moduloConcluido(m) ? 'feito' : m === ativo ? 'atual' : mods.indexOf(ativo) < k ? 'adiante' : '';
-		const cor = trilhaMapa === 'A' ? 'url(#gOuro)' : 'url(#gRoxo)';
-		return `<a class="no ${m.trilha} ${est} entra" href="#modulo/${m.id}">
-			<div class="bola">${anel(pct, {tam: 88, esp: 6, cor})}<div class="dentro">${est === 'feito' ? '✓' : k + 1}</div></div>
-			<div class="info-no"><h3>${esc(m.titulo)}</h3><div class="estado">${est === 'feito' ? 'concluído com prova' : E.provaPendente(m) ? 'prova final liberada' : est === 'atual' ? `em curso · ${Math.round(pct * 100)}%` : est === 'adiante' ? 'adiante (já pode treinar)' : `${Math.round(pct * 100)}%`}</div></div></a>`;
-	}).join('')}</div>`;
-	$$('[data-t]').forEach((b) => (b.onclick = () => {
-		trilhaMapa = b.dataset.t;
-		telaMapa();
-	}));
-	animar();
-}
 function telaModulo(id) {
 	const m = E.programa.modulos.find((x) => x.id === id);
 	if (!m) return (location.hash = '#mapa');
@@ -606,16 +602,202 @@ function telaModulo(id) {
 	${m.desafios?.length ? `<h2>Desafios</h2>${m.desafios.map((t) => `<div class="info">⚑ ${esc(t)}</div>`).join('')}` : ''}`;
 }
 
+// ---------- Exame do nível (Radix 2, fase 3) ----------
+function telaExame(id, q) {
+	const n = C.nivel(id);
+	if (!n) return (location.hash = '#mapa');
+	const atual = C.nivelAtual();
+	const x = C.exame(n);
+	const s = q.has('s') ? '&s' : '';
+	const pronto = C.exameSugerido(n);
+	const bloqueado = !C.passou(n) && atual && atual.id !== n.id;
+	tela.innerHTML = `<a class="voltar" href="#mapa">‹ Mapa</a>
+	<span class="etiqueta prova">Exame · ${n.id}</span><h1>${esc(n.nome)}</h1>
+	<p class="objetivo">${esc(n.meta)}</p>
+	<p class="sub">${n.exame?.pecas ?? 3} peças sorteadas do nível, no BPM meta, aprovadas em sequência e com nota ≥ ${C.notaExame(n)}. Errou uma, volta para a primeira. ${pronto ? '' : '<b>Nivelamento:</b> os módulos ainda não estão concluídos, mas quem passa pula o nível inteiro.'} ${x.tentativas ? `Tentativas hoje: ${x.tentativas}.` : ''}</p>
+	${bloqueado ? `<div class="cartao-prova"><h3>Faça antes o exame do ${atual.id}</h3><a class="botao principal grande" href="#exame/${atual.id}">Exame do ${atual.id}</a></div>` : `
+	<div class="missoes">${x.drills.map((did, k) => {
+		const d = E.drillPorId(did);
+		const est = x.passou || k < x.etapa ? 'feito' : '';
+		return `<div class="missao ${est} entra"><div class="icone">${k + 1}</div><div><h3>${esc(d.titulo)}</h3><div class="meta-linha">${C.bpmExame(d)} BPM · ${esc(d.modulo.titulo)}${x.notas?.[k] != null ? ` · nota ${x.notas[k]}` : ''}</div></div><div class="lado">${k === x.etapa && !x.passou ? '<span class="xp-tag">agora</span>' : ''}</div></div>`;
+	}).join('')}</div>
+	${x.passou ? `<div class="cartao-prova passou"><h3>Aprovado em ${x.passou}${x.media ? ` · média ${x.media}` : ''}</h3><p class="sub">O ${n.id} conta como concluído.</p></div>` : `<a class="botao principal grande" href="#drill/${x.drills[x.etapa]}?exame=${n.id}${s}">${x.etapa ? `Continuar na peça ${x.etapa + 1}` : 'Começar o exame'} · +1000 XP</a>`}`}`;
+}
+
+// ---------- Portfólio: a prova de cada semana ----------
+function wav(pcm, sr) {
+	const b = new ArrayBuffer(44 + pcm.length * 2);
+	const v = new DataView(b);
+	const w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+	w(0, 'RIFF');
+	v.setUint32(4, 36 + pcm.length * 2, true);
+	w(8, 'WAVE');
+	w(12, 'fmt ');
+	v.setUint32(16, 16, true);
+	v.setUint16(20, 1, true);
+	v.setUint16(22, 1, true);
+	v.setUint32(24, sr, true);
+	v.setUint32(28, sr * 2, true);
+	v.setUint16(32, 2, true);
+	v.setUint16(34, 16, true);
+	w(36, 'data');
+	v.setUint32(40, pcm.length * 2, true);
+	new Int16Array(b, 44).set(pcm);
+	return new Blob([b], {type: 'audio/wav'});
+}
+async function telaPortfolio() {
+	tela.innerHTML = `<a class="voltar" href="#perfil">‹ Perfil</a><span class="tl">PORTFÓLIO</span><h1>Provas da semana</h1>
+	<p class="sub">O melhor take de cada semana fica guardado aqui, para sempre, com os números que o app mede. O que ele não mede (som, groove, escolhas) é você quem dá a nota, ou um professor ouvindo o áudio.</p><div id="pf"><p class="peq">Carregando…</p></div>`;
+	const lista = await E.provasSemana();
+	if (!$('#pf')) return;
+	if (!lista.length) return ($('#pf').innerHTML = '<p class="peq">Nenhum take ainda. O primeiro take gravado da semana já entra aqui.</p>');
+	const dc = (x) => x.split('-').reverse().slice(0, 2).join('/');
+	$('#pf').innerHTML = lista.map((p, k) => {
+		const r = C.rubrica(p.semana);
+		return `<section class="prova-semana entra">
+			<div class="cab"><span class="tl">SEMANA DE ${dc(p.semana)}${p.semana === H.segunda(E.hoje()) ? ' · EM CURSO' : ''}</span><span class="tl ${p.aprovado ? 'bom' : 'ruim'}">${p.aprovado ? 'APROVADO' : 'REPROVADO'} · ${p.nota}</span></div>
+			<h3>${esc(p.titulo ?? p.drill)}</h3><span class="peq">${p.bpm} BPM · ${dc(p.data)}</span>
+			<div class="tres"><div><b>±${fmt(p.dv, 1)}</b><span class="tl">MS TEMPO</span></div><div><b>${p.ac == null ? '—' : `${fmt(p.ac)}%`}</b><span class="tl">NOTAS</span></div><div><b>${p.dn == null ? '—' : fmt(p.dn, 1)}</b><span class="tl">DB DINÂMICA</span></div></div>
+			<div class="rubrica">${C.RUBRICA.map(([c, t]) => `<div><span class="tl">${t.toUpperCase()}</span><span class="estrelas">${[1, 2, 3, 4, 5].map((v) => `<button data-sem="${p.semana}" data-c="${c}" data-v="${v}" class="${(r[c] ?? 0) >= v ? 'sel' : ''}" aria-label="${t} ${v}">●</button>`).join('')}</span></div>`).join('')}</div>
+			<div class="botoes"><button data-ouvir="${k}">▶ Ouvir</button><button data-enviar="${k}">↗ Enviar para um professor</button></div>
+		</section>`;
+	}).join('');
+	$$('[data-sem]').forEach((b) => (b.onclick = () => {
+		C.darNota(b.dataset.sem, b.dataset.c, Number(b.dataset.v));
+		$$(`[data-sem="${b.dataset.sem}"][data-c="${b.dataset.c}"]`).forEach((x) => x.classList.toggle('sel', Number(x.dataset.v) <= Number(b.dataset.v)));
+		navigator.vibrate?.(6);
+	}));
+	let fonte = null, ctxP = null;
+	$$('[data-ouvir]').forEach((b) => (b.onclick = async () => {
+		const p = lista[Number(b.dataset.ouvir)];
+		try {
+			fonte?.stop();
+		} catch {}
+		ctxP ??= new AudioContext();
+		await ctxP.resume();
+		const buf = ctxP.createBuffer(1, p.pcm.length, p.sr);
+		buf.getChannelData(0).set(Float32Array.from(p.pcm, (v) => v / 32767));
+		fonte = ctxP.createBufferSource();
+		fonte.buffer = buf;
+		fonte.connect(ctxP.destination);
+		fonte.start();
+	}));
+	parar.push(() => {
+		try {
+			fonte?.stop();
+			ctxP?.close();
+		} catch {}
+	});
+	$$('[data-enviar]').forEach((b) => (b.onclick = async () => {
+		const p = lista[Number(b.dataset.enviar)];
+		const r = C.rubrica(p.semana);
+		const nome = `radix-semana-${p.semana}-${p.drill}.wav`;
+		const texto = `Radix · prova da semana de ${dc(p.semana)}: ${p.titulo} a ${p.bpm} BPM. Medido: tempo ±${fmt(p.dv, 1)} ms, notas ${p.ac == null ? '—' : `${fmt(p.ac)}%`}, dinâmica ${p.dn == null ? '—' : `${fmt(p.dn, 1)} dB`}, nota ${p.nota}.${Object.keys(r).length ? ` Minha nota: ${C.RUBRICA.map(([c, t]) => `${t.toLowerCase()} ${r[c] ?? '–'}/5`).join(', ')}.` : ''} O que você ouve no som, no groove e nas escolhas?`;
+		const arq = new File([wav(p.pcm, p.sr)], nome, {type: 'audio/wav'});
+		if (navigator.canShare?.({files: [arq]})) {
+			try {
+				await navigator.share({files: [arq], text: texto, title: 'Prova da semana'});
+			} catch {}
+			return;
+		}
+		const url = URL.createObjectURL(arq);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = nome;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(url), 5000);
+		try {
+			await navigator.clipboard?.writeText(texto);
+		} catch {}
+		toast('↓', 'Áudio salvo', 'O texto com os números foi copiado: cole junto com o arquivo.');
+	}));
+}
+
+// ---------- Mapa em constelação (níveis R4-R9) ----------
+function constelacao(n, est) {
+	const mods = C.modulosDe(n);
+	const W = 340, Hh = 200;
+	const cx = (k) => (mods.length === 2 ? [W * 0.28, W * 0.72][k] : [W * 0.2, W * 0.5, W * 0.8][k]);
+	const cy = (k) => (mods.length === 3 && k === 1 ? 128 : 118);
+	const gx = W / 2, gy = 26;
+	const passou = C.passou(n);
+	let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="const-svg" role="img" aria-label="Constelação do ${n.id}">`;
+	// portão (exame) ligado aos módulos
+	mods.forEach((m, k) => {
+		const ok = E.moduloConcluido(m);
+		svg += `<line x1="${gx}" y1="${gy}" x2="${cx(k)}" y2="${cy(k)}" class="fio ${ok || passou ? 'aceso' : ''}"/>`;
+	});
+	mods.forEach((m, k) => {
+		const ds = m.drills;
+		const r = ds.length > 5 ? 46 : 40;
+		const pts = ds.map((d, i) => {
+			const a = -Math.PI / 2 + (i / ds.length) * Math.PI * 2;
+			return [cx(k) + Math.cos(a) * r, cy(k) + Math.sin(a) * r * 0.72, d];
+		});
+		const cor = m.trilha === 'A' ? 'a' : 'b';
+		svg += `<a href="#modulo/${m.id}" class="mod-${cor}">`;
+		svg += `<polygon points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" class="contorno"/>`;
+		for (const [x, y, d] of pts) {
+			const dom = E.dominado(d);
+			const and = !dom && E.estado.drills[d.id]?.tentativas;
+			svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dom ? 4.6 : and ? 3.4 : 2.4}" class="estrela ${dom ? 'dom' : and ? 'and' : ''}"><title>${esc(d.titulo)}</title></circle>`;
+		}
+		const pct = Math.round(E.progressoModulo(m) * 100);
+		svg += `<circle cx="${cx(k)}" cy="${cy(k)}" r="13" class="nucleo ${E.moduloConcluido(m) ? 'ok' : ''}"/><text x="${cx(k)}" y="${cy(k) + 4}" class="pct">${pct}</text>`;
+		svg += `<text x="${cx(k)}" y="${cy(k) + 66}" class="rot">${esc(m.titulo.length > 26 ? `${m.titulo.slice(0, 25)}…` : m.titulo)}</text></a>`;
+	});
+	svg += `<a href="#exame/${n.id}"><rect x="${gx - 11}" y="${gy - 11}" width="22" height="22" transform="rotate(45 ${gx} ${gy})" class="portao ${passou ? 'ok' : est === 'atual' ? 'aberto' : ''}"/><text x="${gx}" y="${gy + 4}" class="pct">${passou ? '✓' : 'EX'}</text></a>`;
+	return `${svg}</svg>`;
+}
+function telaMapa() {
+	const total = E.todosDrills().length;
+	const dom = E.todosDrills().filter(E.dominado).length;
+	const atual = C.nivelAtual();
+	const t = C.temporada();
+	const ns = C.niveis();
+	tela.innerHTML = `<div class="topo"><div><div class="saudacao">${dom} de ${total} drills dominados</div><h1>Mapa</h1></div></div>
+	${t ? `<section class="temporada entra"><div class="cab"><span class="tl">TEMPORADA ${t.n} · SEMANA ${t.semana} DE 12</span><span class="tl ouro">${t.nivel ?? ''}</span></div>
+		<div class="trilho-12">${[...Array(12)].map((_, i) => `<i class="${i + 1 < t.semana ? 'f' : i + 1 === t.semana ? 'a' : ''} ${i === 5 || i === 11 ? 'marco' : ''}"></i>`).join('')}</div>
+		<b>${esc(t.info.tema)}</b><span class="peq">${t.info.tipo === 'normal' ? 'Foco da semana: estes drills vêm primeiro no plano.' : t.info.tipo === 'meio' ? 'Semana 6: o exame entra no plano como ensaio. Passou, pula o nível.' : t.info.tipo === 'final' ? 'Semana 12: exame do nível e o take final da temporada.' : ''}</span></section>` : ''}
+	<div class="niveis">${ns.map((n) => {
+		const est = C.passou(n) ? 'feito' : n === atual ? 'atual' : 'adiante';
+		const pct = Math.round(C.progressoNivel(n) * 100);
+		return `<section class="nivel-c ${est} entra">
+			<div class="cab"><div><span class="tl">${n.id} · ${est === 'feito' ? `APROVADO EM ${C.exame(n).passou ?? ''}` : est === 'atual' ? 'NÍVEL ATUAL' : 'ADIANTE'}</span><h3>${esc(n.nome)}</h3></div><span class="num grande-pct">${pct}<small>%</small></span></div>
+			<p class="peq">${esc(n.meta)}</p>
+			${constelacao(n, est)}
+			${est === 'atual' ? `<a class="botao ${C.exameSugerido(n) ? 'principal' : ''}" href="#exame/${n.id}">${C.exameSugerido(n) ? `Fazer o exame do ${n.id}` : `Exame direto (nivelamento) · pula o ${n.id}`}</a>` : ''}
+		</section>`;
+	}).join('')}</div>`;
+	animar();
+}
+
 // ---------- Drill ----------
 let ultimoResultado = null;
+// prova final de módulo ou exame de nível: a mesma mecânica de etapas em sequência
+function provaDaTela(q) {
+	const pid = q.get('prova'), xid = q.get('exame');
+	if (pid) {
+		const m = E.programa.modulos.find((x) => x.id === pid);
+		return m ? {param: `prova=${m.id}`, voltar: `#prova/${m.id}`, titulo: 'Prova final', estado: () => J.prova(m), bpm: J.bpmProva, resultado: (res) => J.resultadoProva(m, res.aprovado), feito: `prova:${m.id}`, nota: null} : null;
+	}
+	if (xid) {
+		const n = C.nivel(xid);
+		return n ? {param: `exame=${n.id}`, voltar: `#exame/${n.id}`, titulo: `Exame do ${n.id}`, estado: () => C.exame(n), bpm: C.bpmExame, nota: C.notaExame(n), feito: `exame:${n.id}`,
+			resultado: (res) => {
+				const r = C.resultadoExame(n, res);
+				return r.passouAgora ? [...J.bonus(1000, `Exame do ${n.id}`), {tipo: 'exame', nivel: n}] : [];
+			}} : null;
+	}
+	return null;
+}
 function telaDrill(id, q) {
 	const d = E.drillPorId(id);
 	if (!d) return (location.hash = '#mapa');
 	const sessao = q.has('s');
-	const provaId = q.get('prova');
-	const modProva = provaId ? E.programa.modulos.find((m) => m.id === provaId) : null;
+	const modProva = provaDaTela(q);
 	const p = E.progresso(d);
-	let bpm = modProva ? J.bpmProva(d) : q.has('meta') ? d.bpm.meta : p.bpm;
+	let bpm = modProva ? modProva.bpm(d) : q.has('meta') ? d.bpm.meta : p.bpm;
 	const {eventos, info, tempos, tom: tomGerado, escala: escalaGerada} = E.montar(d);
 	let oculto = !!d.oculto;
 	const ehLeitura = d.gerar?.tipo === 'leitura';
@@ -635,11 +817,11 @@ function telaDrill(id, q) {
 	].filter(Boolean);
 	const plano = E.planoDoDia();
 	const etapas = plano.itens.filter((i) => i.tipo !== 'escudo');
-	const prova = modProva ? J.prova(modProva) : null;
+	const prova = modProva ? modProva.estado() : null;
 	const fracBpm = d.bpm.inicio === d.bpm.meta ? 1 : (bpm - d.bpm.inicio) / (d.bpm.meta - d.bpm.inicio);
 	tela.innerHTML = `
-	${sessao ? `<div class="barra-sessao"><span>Treino</span><div class="pontos">${etapas.map((i) => `<i class="${plano.feitos[chave(i)] ? 'f' : i.id === d.id ? 'a' : ''}"></i>`).join('')}</div><a href="#hoje">Sair</a></div>` : `<a class="voltar" href="${modProva ? `#prova/${modProva.id}` : `#modulo/${d.modulo.id}`}">‹ ${esc(modProva ? 'Prova final' : d.modulo.titulo)}</a>`}
-	<span class="etiqueta ${modProva ? 'prova' : d.modulo.trilha}">${modProva ? `Prova final · etapa ${prova.etapa + 1} de 3` : `Trilha ${d.modulo.trilha} · módulo ${E.programa.modulos.filter((m) => m.trilha === d.modulo.trilha).indexOf(d.modulo) + 1}`}</span>
+	${sessao ? `<div class="barra-sessao"><span>Treino</span><div class="pontos">${etapas.map((i) => `<i class="${plano.feitos[chave(i)] ? 'f' : i.id === d.id ? 'a' : ''}"></i>`).join('')}</div><a href="#hoje">Sair</a></div>` : `<a class="voltar" href="${modProva ? modProva.voltar : `#modulo/${d.modulo.id}`}">‹ ${esc(modProva ? modProva.titulo : d.modulo.titulo)}</a>`}
+	<span class="etiqueta ${modProva ? 'prova' : d.modulo.trilha}">${modProva ? `${esc(modProva.titulo)} · etapa ${prova.etapa + 1} de ${prova.drills.length}${modProva.nota ? ` · nota ≥ ${modProva.nota}` : ''}` : `Trilha ${d.modulo.trilha} · módulo ${E.programa.modulos.filter((m) => m.trilha === d.modulo.trilha).indexOf(d.modulo) + 1}`}</span>
 	<h1>${esc(d.titulo)}</h1>
 	<p class="objetivo">${esc(d.objetivo)}</p>
 	${d.instrucao ? `<p class="sub">${esc(d.instrucao)}</p>` : ''}
@@ -951,17 +1133,20 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	const bpmAntes = E.progresso(d).bpm;
 	const msg = E.registrarTake(d, bpm, res);
 	const marcos = await E.marcarTake(d, take, {data: E.hoje(), bpm, nota: res.nota, aprovado: res.aprovado, dv: res.tempo.desvio, md: res.tempo.media, ac: res.notas?.acerto ?? null, inicio: res.inicio, conf: confiavel, tempos, lim: res.itens.find((i) => i.nome === 'Regularidade do tempo')?.limite ?? 14, notas: R.compactar(res.notasTake)});
+	const semanaNova = await E.marcarSemana(d, take, {data: E.hoje(), bpm, nota: res.nota, aprovado: res.aprovado, dv: res.tempo.desvio, ac: res.notas?.acerto ?? null, dn: res.dinamica?.desvio ?? null});
 	let ev = J.aposTake(d, bpm, res);
 	let msgProva = null;
-	if (ctxTela.modProva) {
-		ev = ev.concat(J.resultadoProva(ctxTela.modProva, res.aprovado));
-		const pv = J.prova(ctxTela.modProva);
-		msgProva = pv.passou ? 'Prova concluída.' : res.aprovado ? `Etapa ${pv.etapa} de 3 aprovada.` : 'Reprovou: a prova recomeça da etapa 1.';
-		if (pv.passou || !res.aprovado) E.marcarFeito(`prova:${ctxTela.modProva.id}`);
+	const mp = ctxTela.modProva;
+	if (mp) {
+		ev = ev.concat(mp.resultado(res));
+		const pv = mp.estado();
+		const okEtapa = res.aprovado && (!mp.nota || res.nota >= mp.nota);
+		msgProva = pv.passou && okEtapa ? `${mp.titulo}: concluído.` : okEtapa ? `Etapa ${pv.etapa} de ${pv.drills.length} aprovada.` : res.aprovado ? `Aprovado, mas o exame pede nota ${mp.nota}: recomeça da etapa 1.` : 'Reprovou: recomeça da etapa 1.';
+		if (pv.passou || !okEtapa) E.marcarFeito(mp.feito);
 	}
 	const fala = P.aposTake(d, res, {bpm, eventos: ev});
 	if (msgProva) fala.txt = `${msgProva} ${fala.txt}`;
-	ultimoResultado = {id: d.id, res, msg: msgProva ?? msg, takeId, eventos: ev, agora: true, lat, refinada, confiavel, bpmAntes, fala, bpm, tempos, marcos};
+	ultimoResultado = {id: d.id, res, msg: msgProva ?? msg, takeId, eventos: ev, agora: true, lat, refinada, confiavel, bpmAntes, fala, bpm, tempos, marcos, semanaNova};
 	ir();
 	comemorar(ev, res.aprovado);
 }
@@ -1068,7 +1253,7 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 	const xp = eventos.filter((e) => e.tipo === 'xp').reduce((s, e) => s + e.xp, 0);
 	const combo = eventos.find((e) => e.tipo === 'combo');
 	const recorde = eventos.find((e) => e.tipo === 'recorde');
-	const prova = modProva ? J.prova(modProva) : null;
+	const prova = modProva ? modProva.estado() : null;
 	const proxEtapa = prova && !prova.passou && res.aprovado ? E.drillPorId(prova.drills[prova.etapa]) : null;
 	el.innerHTML = `
 	<div class="resultado">
@@ -1077,9 +1262,10 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 		<div><span class="carimbo">${res.aprovado ? 'APROVADO' : 'REPROVADO'}</span><p style="margin-top:10px">${esc(msg)}</p>
 		<div class="ganhos">${xp ? `<span>+${xp} XP</span>` : ''}${combo ? `<span class="combo">🔥 combo ×${combo.combo}</span>` : ''}${recorde ? `<span class="recorde">${esc(recorde.texto)}</span>` : ''}</div></div>
 	</div>
+	${r.semanaNova ? `<a class="semana-nova" href="#portfolio"><span class="tl">PROVA DA SEMANA</span> Melhor take desta semana até agora: guardado no portfólio ›</a>` : ''}
 	<div class="botoes">
 		${sessao && !modProva ? `<button class="principal" id="seguir">Próxima etapa ›</button>` : ''}
-		${proxEtapa ? `<a class="botao principal" href="#drill/${proxEtapa.id}?prova=${modProva.id}${sessao ? '&s' : ''}">Etapa ${prova.etapa + 1}: ${esc(proxEtapa.titulo)} ›</a>` : ''}
+		${proxEtapa ? `<a class="botao principal" href="#drill/${proxEtapa.id}?${modProva.param}${sessao ? '&s' : ''}">Etapa ${prova.etapa + 1}: ${esc(proxEtapa.titulo)} ›</a>` : ''}
 		${prova?.passou && sessao ? `<button class="principal" id="seguir">Próxima etapa ›</button>` : ''}
 		<button id="denovo">● Gravar de novo</button>
 	</div>
@@ -2547,6 +2733,7 @@ function telaPerfil() {
 		<div class="escada">${J.TITULOS.map(([l, t]) => `<span class="${nv.n >= l ? 'f' : ''}">${l} ${esc(t)}</span>`).join('')}</div>
 	</div>
 	<div class="medidas"><div><span>Prática</span><b>${Math.floor(totalMin / 60)}h${String(totalMin % 60).padStart(2, '0')}</b></div><div><span>Takes</span><b>${takes}</b></div><div><span>Semanas firmes</span><b>${H.semanasFirmes()}◆</b></div></div>
+	<a class="cartao link-relampago" href="#portfolio"><span>◆</span><div><b>Portfólio · provas da semana</b><small>O melhor take de cada semana, com áudio, os números e a sua nota de som, groove e escolhas. Dá para enviar a um professor.</small></div><span>›</span></a>
 	<h2>Habilidades</h2><div class="cartao">${radarSvg(J.radar())}</div>
 	<h2>Conquistas · ${Object.keys(j.conquistas).length}/${J.CONQUISTAS.length}</h2>
 	<div class="medalhas">${J.CONQUISTAS.map((x) => `<div class="medalha-g ${j.conquistas[x.id] ? 'tem' : ''}" title="${esc(x.desc)}"><i>${x.icone}</i>${esc(x.nome)}</div>`).join('')}</div>

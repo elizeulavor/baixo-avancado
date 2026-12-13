@@ -83,6 +83,22 @@ for (const m of programa.modulos) {
 }
 
 // repertório: ids únicos, 5 por nível, campos obrigatórios (os vídeos se conferem com conferir-repertorio.mjs)
+// níveis R4-R9 (curso.json): todo módulo em exatamente um nível, todo nível com módulo das duas trilhas
+const curso = ler('app/programa/curso.json');
+const modIds = new Set(programa.modulos.map((m) => m.id));
+const usadosNivel = new Map();
+for (const n of curso.niveis) {
+	if (!/^R\d$/.test(n.id)) erros.push(`nível ${n.id}: id deve ser R4..R9`);
+	for (const id of n.modulos) {
+		if (!modIds.has(id)) erros.push(`nível ${n.id}: módulo ${id} não existe`);
+		if (usadosNivel.has(id)) erros.push(`módulo ${id} em dois níveis (${usadosNivel.get(id)} e ${n.id})`);
+		usadosNivel.set(id, n.id);
+	}
+	const trs = new Set(n.modulos.map((id) => programa.modulos.find((m) => m.id === id)?.trilha));
+	if (!trs.has('A') || !trs.has('B')) erros.push(`nível ${n.id}: precisa de módulo das duas trilhas (exame sorteia uma peça de cada)`);
+}
+for (const id of modIds) if (!usadosNivel.has(id)) erros.push(`módulo ${id} fora de qualquer nível em curso.json`);
+
 const rep = ler('app/programa/repertorio.json');
 const idsRep = new Set();
 for (const m of rep.musicas) {

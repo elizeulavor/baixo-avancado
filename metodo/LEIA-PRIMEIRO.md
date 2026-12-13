@@ -16,6 +16,25 @@ que está bom: o take passa ou não passa. O BPM só sobe quando passa.
   tempo lento, onde a meta é mais devagar). Três reprovações no mesmo BPM no dia: o app manda
   descer 2 passos por 2 takes e voltar.
 
+## Níveis, temporada e portfólio (Radix 2, fase 3)
+
+- **Níveis R4 a R9** (`app/programa/curso.json`, lógica em `js/curso.js`): cada nível junta módulos das
+  duas trilhas (R7 ganhou a7 Deslocamento e polirritmia; R8, b7 Choro e baixarias). Fecha com **exame**:
+  3 peças sorteadas do nível (pelo menos uma de cada trilha), no BPM meta, aprovadas em sequência e com
+  nota mínima (85 a 90). Errou uma, volta para a primeira. O exame abre a qualquer hora para o nível
+  atual: é o **nivelamento**, quem passa pula o nível e os módulos dele contam como concluídos.
+- **Temporada de 12 semanas**, começando na segunda. Semanas 1-5 e 7-11: um drill de foco por trilha
+  (gira pelos drills do nível) que entra no plano antes dos outros. Semana 6: ensaio do exame no plano.
+  Semana 12: exame. Depois da 12, ou de 60 dias fora, temporada nova. Passou no exame no meio: a
+  temporada segue no nível seguinte.
+- **Prova da semana:** o melhor take de cada semana (aprovado pesa mais, depois a nota) fica guardado
+  para sempre em `#portfolio`, com áudio a 16 kHz, tempo, notas e dinâmica. **Rubrica dupla:** o aluno dá
+  de 1 a 5 em som, groove e escolhas (o que o app não mede) e pode enviar o WAV com os números a um
+  professor. No `/revisar`, peça essas notas: elas não vêm no backup do áudio, só em `curso.rubricas`.
+- **Como eu penso** (Harmonia nas músicas): depois da resposta, cada acorde mostra a nota-alvo (3ª, e
+  7ª nos tétrades), a escala que eu escolheria e o porquê, olhando o acorde seguinte. Regras em
+  `progmus.js` (`escolha`); é raciocínio de improvisador, não a única resposta.
+
 ## Plano do dia (montado pelo app)
 
 | Minutos | Itens |
@@ -27,6 +46,8 @@ que está bom: o take passa ou não passa. O BPM só sobe quando passa.
 
 - **Aquecimento** gira entre os drills marcados `"aquecimento": true`.
 - **Principal** = drill não dominado do módulo ativo com menor progresso (empate: o mais esquecido).
+  Com temporada, o **foco da semana** de cada trilha vem antes, se ainda não estiver dominado.
+- **Exame** entra no plano nas semanas 6 e 12 da temporada, ou quando todos os módulos do nível estão concluídos.
 - **Revisão** = drill dominado treinado há mais tempo, no BPM meta (revisão espaçada).
 - **Leitura e ditado** mudam todo dia (semente = data). Ninguém decora.
 - **Presença** = 5 min de prática ou qualquer etapa feita (o plano mínimo conta como dia).

@@ -64,3 +64,7 @@ Cada linha: data, o que aconteceu, a regra que ficou.
 - 2026-12-13: `document.startViewTransition` na primeira tela deixou o app em branco numa aba que
   ainda não tinha desenhado quadro (o callback nunca rodou). Regra: transição só da segunda tela em
   diante, e sempre com `setTimeout` de segurança que pinta se o callback não vier.
+- 2026-12-13: troca rápida de tela pula a View Transition anterior e a promessa dela rejeita
+  ("Transition was skipped"). Regra: sempre `.catch` em `ready`, `finished` e `updateCallbackDone`.
+- 2026-12-13: os drills dentro de `m.drills` não têm `modulo`; só `E.todosDrills()` e `drillPorId` põem.
+  Quem lista drills a partir do módulo tem de anexar `modulo` (como `C.drillsDe`).

@@ -805,3 +805,61 @@ svg.partitura { display: block; font-family: var(--corpo); }
 .laudo .comparado { margin-top: 12px; font-size: 14px; }
 body.em-take { overflow: hidden; }
 body.em-take nav { display: none; }
+
+/* =================== Radix 2 · curso (fase 3) =================== */
+.temporada { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; padding: 14px 16px; border-radius: var(--raio); background: var(--preto); border: 1px solid var(--linha2); color: inherit; text-decoration: none; }
+.temporada .cab { display: flex; justify-content: space-between; gap: 8px; }
+.temporada b { font-family: var(--titulo); font-size: 16px; font-weight: 600; }
+.temporada.mini b { font-size: 14px; color: var(--suave); font-weight: 500; }
+.trilho-12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+.trilho-12 i { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); }
+.trilho-12 i.f { background: rgba(245, 184, 74, 0.45); }
+.trilho-12 i.a { background: var(--ouro); box-shadow: 0 0 10px rgba(245, 184, 74, 0.5); }
+.trilho-12 i.marco { height: 10px; margin-top: -2px; border-radius: 2px; outline: 1px solid rgba(245, 184, 74, 0.35); }
+.niveis { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.nivel-c { padding: 14px 14px 16px; border-radius: var(--raio); background: var(--preto); border: 1px solid var(--linha); }
+.nivel-c.atual { border-color: rgba(245, 184, 74, 0.35); box-shadow: 0 0 0 1px rgba(245, 184, 74, 0.08), 0 18px 40px -20px rgba(245, 184, 74, 0.35); }
+.nivel-c.adiante { opacity: 0.62; }
+.nivel-c .cab { display: flex; justify-content: space-between; align-items: flex-start; }
+.nivel-c h3 { margin: 2px 0 0; font-family: var(--titulo); font-size: 20px; }
+.nivel-c .grande-pct { font-family: var(--titulo); font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
+.nivel-c .grande-pct small { font-size: 14px; color: var(--suave); }
+.nivel-c.feito .grande-pct { color: var(--ouro); }
+.nivel-c .botao { display: block; margin-top: 6px; text-align: center; }
+.const-svg { display: block; width: 100%; height: auto; margin: 4px 0; overflow: visible; }
+.const-svg .fio { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; stroke-dasharray: 3 4; }
+.const-svg .fio.aceso { stroke: rgba(245, 184, 74, 0.6); stroke-dasharray: none; }
+.const-svg .contorno { fill: rgba(255, 255, 255, 0.015); stroke: rgba(255, 255, 255, 0.1); stroke-width: 0.8; }
+.const-svg .mod-a .contorno { stroke: rgba(245, 184, 74, 0.22); }
+.const-svg .mod-b .contorno { stroke: rgba(156, 140, 255, 0.25); }
+.const-svg .estrela { fill: rgba(255, 255, 255, 0.22); }
+.const-svg .mod-a .estrela.and { fill: rgba(245, 184, 74, 0.55); }
+.const-svg .mod-b .estrela.and { fill: rgba(156, 140, 255, 0.6); }
+.const-svg .mod-a .estrela.dom { fill: var(--ouro-luz); filter: drop-shadow(0 0 4px rgba(245, 184, 74, 0.9)); }
+.const-svg .mod-b .estrela.dom { fill: #c9bfff; filter: drop-shadow(0 0 4px rgba(156, 140, 255, 0.9)); }
+.const-svg .nucleo { fill: var(--cartao2); stroke: var(--linha2); }
+.const-svg .nucleo.ok { fill: rgba(245, 184, 74, 0.2); stroke: var(--ouro); }
+.const-svg .pct { font-family: var(--mono); font-size: 9px; fill: var(--texto); text-anchor: middle; }
+.const-svg .rot { font-family: var(--corpo); font-size: 10.5px; fill: var(--suave); text-anchor: middle; }
+.const-svg .portao { fill: var(--cartao2); stroke: var(--linha2); }
+.const-svg .portao.aberto { stroke: var(--ouro); fill: rgba(245, 184, 74, 0.12); }
+.const-svg .portao.ok { fill: var(--ouro); stroke: var(--ouro-luz); }
+.const-svg a { cursor: pointer; }
+.semana-nova { display: block; margin: 12px 0; padding: 12px 14px; border-radius: var(--raio-p); background: rgba(245, 184, 74, 0.08); border: 1px solid rgba(245, 184, 74, 0.3); color: var(--texto); text-decoration: none; font-size: 14px; }
+.prova-semana { margin: 14px 0; padding: 16px; border-radius: var(--raio); background: var(--preto); border: 1px solid var(--linha); }
+.prova-semana .cab { display: flex; justify-content: space-between; gap: 8px; }
+.prova-semana h3 { margin: 8px 0 2px; font-family: var(--titulo); }
+.prova-semana .tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.prova-semana .tres b { display: block; font-family: var(--titulo); font-size: 22px; font-variant-numeric: tabular-nums; }
+.rubrica { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.rubrica > div { display: flex; justify-content: space-between; align-items: center; }
+.estrelas { display: flex; gap: 4px; }
+.estrelas button { width: 30px; height: 30px; border-radius: 50%; padding: 0; font-size: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--linha2); color: var(--apagado); }
+.estrelas button.sel { color: var(--ouro-txt); background: var(--ouro); border-color: var(--ouro); }
+.como-penso { margin: 14px 0; padding: 14px; border-radius: var(--raio); background: var(--preto); border: 1px solid rgba(156, 140, 255, 0.2); display: flex; flex-direction: column; gap: 10px; }
+.penso { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding-top: 10px; border-top: 1px solid var(--linha); }
+.penso .pg { display: flex; flex-direction: column; gap: 2px; }
+.penso .pg b { font-family: var(--titulo); font-size: 18px; }
+.penso .alvo { font-family: var(--mono); font-size: 13px; }
+.penso .ouro { color: var(--ouro); }
+.penso small { display: block; color: var(--suave); font-size: 13px; margin-top: 4px; line-height: 1.4; }

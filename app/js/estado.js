@@ -1,5 +1,6 @@
 // Estado do aluno (localStorage), progresso por drill, plano do dia e gravações (IndexedDB).
 import {eventosDoDrill, temposPorCompasso} from './musica.js';
+import * as C from './curso.js';
 
 const CHAVE = 'baixo-avancado.v1';
 export const hoje = (d = new Date()) => {
@@ -15,13 +16,14 @@ function padrao() {
 		planos: {}, // data -> {itens: [...], feitos: {}}
 		sessoes: {}, // data -> minutos
 		criado: hoje(),
+		curso: {temporada: null, exames: {}, rubricas: {}},
 		versao: VERSAO,
 	};
 }
 
 // Versão do formato dos dados. Mudou o formato: suba a versão e escreva a migração em migrar();
 // quem já usa o app abre e continua de onde estava.
-export const VERSAO = 3;
+export const VERSAO = 4;
 function migrar(s) {
 	const v = s.versao ?? 1;
 	if (v < 2) {
@@ -39,6 +41,10 @@ function migrar(s) {
 			s.habito.onboarding ??= true;
 			s.habito.inicio ??= s.criado;
 		}
+	}
+	if (v < 4) {
+		// v4: níveis R4-R9 com exame, temporada de 12 semanas e rubrica da prova da semana
+		s.curso ??= {temporada: null, exames: {}, rubricas: {}};
 	}
 	s.versao = VERSAO;
 	return s;
@@ -98,8 +104,10 @@ export let programa = null;
 export let grooves = null;
 export let repertorio = null;
 export let progressoes = null;
+export let curso = null;
 export async function carregarPrograma() {
-	const [p, g, r, pr] = await Promise.all(['programa/programa.json', 'programa/grooves.json', 'programa/repertorio.json', 'programa/progressoes.json'].map((u) => fetch(u).then((x) => x.json())));
+	const [p, g, r, pr, cu] = await Promise.all(['programa/programa.json', 'programa/grooves.json', 'programa/repertorio.json', 'programa/progressoes.json', 'programa/curso.json'].map((u) => fetch(u).then((x) => x.json())));
+	curso = cu;
 	programa = p;
 	grooves = g.grooves;
 	repertorio = r;
@@ -196,8 +204,13 @@ export function fracao(d) {
 	return Math.max(0, Math.min(0.95, (p.bpm - inicio) / (meta - inicio)));
 }
 // concluído = todos os drills dominados E prova final aprovada (jogo.js)
-export const moduloConcluido = (m) => m.drills.every(dominado) && !!estado.jogo?.provas?.[m.id]?.passou;
-export const provaPendente = (m) => m.drills.every(dominado) && !estado.jogo?.provas?.[m.id]?.passou;
+// ou: exame do nível aprovado (o nivelamento pula o nível inteiro)
+const nivelPassou = (m) => {
+	const n = curso?.niveis?.find((x) => x.modulos.includes(m.id));
+	return !!(n && estado.curso?.exames?.[n.id]?.passou);
+};
+export const moduloConcluido = (m) => nivelPassou(m) || (m.drills.every(dominado) && !!estado.jogo?.provas?.[m.id]?.passou);
+export const provaPendente = (m) => !nivelPassou(m) && m.drills.every(dominado) && !estado.jogo?.provas?.[m.id]?.passou;
 export const progressoModulo = (m) => m.drills.reduce((s, d) => s + fracao(d), 0) / m.drills.length;
 export function moduloAtivo(trilha) {
 	return programa.modulos.find((m) => m.trilha === trilha && !moduloConcluido(m)) ?? null;
@@ -278,16 +291,20 @@ export function planoDoDia(data = hoje()) {
 			itens.push({tipo: 'prova', id: `prova:${m.id}`, modulo: m.id, papel: `Prova final ${tr}`, minutos: 10});
 			continue;
 		}
-		const d = escolher(pendentes(m).filter((x) => !usados.has(x.id)));
+		// temporada: o drill de foco da semana vem primeiro, se ainda não estiver dominado
+		const f = C.focoDaSemana(tr);
+		const d = f && !dominado(f) && !usados.has(f.id) ? f : escolher(pendentes(m).filter((x) => !usados.has(x.id)));
 		if (d) {
-			itens.push({tipo: 'drill', id: d.id, papel: `Principal ${tr}`, minutos: 10});
+			itens.push({tipo: 'drill', id: d.id, papel: d === f ? `Foco da semana ${tr}` : `Principal ${tr}`, minutos: 10});
 			usados.add(d.id);
 		}
 	}
+	const ex = C.itemExame();
+	if (ex && min >= 20) itens.push(ex);
 	if (min >= 45) {
 		for (const tr of ['A', 'B']) {
 			const d = escolher(pendentes(moduloAtivo(tr)).filter((x) => !usados.has(x.id)));
-			if (d && itens.filter((i) => i.papel.startsWith('Principal')).length < 3) {
+			if (d && itens.filter((i) => /^(Principal|Foco)/.test(i.papel)).length < 3) {
 				itens.push({tipo: 'drill', id: d.id, papel: `Principal ${tr}`, minutos: 8});
 				usados.add(d.id);
 				break;
@@ -467,6 +484,42 @@ export async function marcarTake(d, take, info) {
 		return novos;
 	} catch (e) {
 		console.warn('take marcante não guardado', e);
+		return [];
+	}
+}
+
+// Prova da semana: o melhor take de cada semana (segunda a domingo), guardado para sempre no portfólio.
+const segundaDe = (data) => {
+	const d = new Date(`${data}T12:00:00`);
+	d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+	return d.toISOString().slice(0, 10);
+};
+export async function marcarSemana(d, take, info) {
+	try {
+		const seg = segundaDe(info.data);
+		const atual = await lerTake(`semana:${seg}`);
+		const v = (x) => (x.aprovado ? 100 : 0) + x.nota;
+		if (atual && v(atual) >= v(info)) return false;
+		const {pcm, sr} = reduzir(take.dados, take.sr);
+		const b = await db();
+		const tx = b.transaction('takes', 'readwrite');
+		tx.objectStore('takes').put({id: `semana:${seg}`, semana: seg, drill: d.id, titulo: d.titulo, pcm, sr, ...info});
+		await new Promise((ok) => (tx.oncomplete = tx.onerror = ok));
+		return true;
+	} catch (e) {
+		console.warn('prova da semana não guardada', e);
+		return false;
+	}
+}
+export async function provasSemana() {
+	try {
+		const b = await db();
+		return await new Promise((ok) => {
+			const r = b.transaction('takes').objectStore('takes').getAll(IDBKeyRange.bound('semana:', 'semana:\uffff'));
+			r.onsuccess = () => ok(r.result.sort((x, y) => y.semana.localeCompare(x.semana)));
+			r.onerror = () => ok([]);
+		});
+	} catch {
 		return [];
 	}
 }
