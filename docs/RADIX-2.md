@@ -140,7 +140,7 @@ porque o microfone capta.
 | **2. Telemetria do take** (feito, 2026-12-13; canvas no thread principal, sem worker por enquanto) | Tela ao vivo em canvas, camada 1 de análise (bolso por subdivisão, swing, articulação, ghost), laudo com anéis e antes e depois | O núcleo de "professor". Mexe em `analise.js`: obriga os 3 testes |
 | **3. Curso de verdade** (feito, 2026-12-13; conteúdos novos: a7 e b7, o resto dos tópicos fica para depois) | Níveis R4 a R9 com exames, temporadas de 12 semanas, prova da semana, mapa em constelação, "como eu penso" nas progressões, conteúdos novos | Estrutura de longo prazo depois que o hábito pegar |
 | **4. Vídeo e estúdio** (feito, 2026-12-13; MediaPipe roda no PC, não no celular; Basic Pitch e CREPE trocados pelo YIN do app) | Gravação de vídeo, MediaPipe no celular, pacote do take, `scripts/estudio.mjs` com Demucs, Basic Pitch e DTW, laudo com minuto e compasso | Depende da interface USB e de takes reais |
-| **5. Braço 2.5D e leitura corrida** | Mapa do braço pessoal e leitura infinita | Brilho final, com dados acumulados |
+| **5. Braço 2.5D e leitura corrida** (feito, 2026-12-13; CSS 3D sobre SVG, sem WebGL; leitura corrida sem relógio, por compasso) | Mapa do braço pessoal e leitura infinita | Brilho final, com dados acumulados |
 
 Cada fase termina publicada e usável. Nenhuma fica pela metade.
 

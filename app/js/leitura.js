@@ -104,6 +104,22 @@ export function fimRodada(nivel, {certas, erros, msMedio}) {
 	return {recorde: certas > antes && antes > 0, antes};
 }
 
+// Leitura corrida: compassos lidos sem parar; ms = tempo de cada compasso (4 semínimas)
+export function fimCorrida(nivel, {compassos, erros, ms}) {
+	const L = estadoLeitura();
+	L.recordesCorrida ??= {};
+	// mediana: um compasso travado não estraga a medida
+	const ord = [...ms].sort((a, b) => a - b);
+	const msMedio = ord.length ? ord[Math.floor(ord.length / 2)] : 0;
+	const bpm = msMedio ? Math.round(240000 / msMedio) : null;
+	L.rodadas.push({data: E.hoje(), nivel, tipo: 'corrida', compassos, erros, ms: Math.round(msMedio), bpm});
+	if (L.rodadas.length > 300) L.rodadas.splice(0, L.rodadas.length - 300);
+	const antes = L.recordesCorrida[nivel] ?? 0;
+	if (compassos > antes) L.recordesCorrida[nivel] = compassos;
+	E.salvar();
+	return {recorde: compassos > antes && antes > 0, antes, msMedio, bpm};
+}
+
 export const nomeNota = (a) => {
 	return `${LETRAS[a.passo % 7]}${a.acid > 0 ? '♯' : a.acid < 0 ? '♭' : ''}${Math.floor(a.passo / 7)}`; // nome escrito, com a oitava escrita
 };

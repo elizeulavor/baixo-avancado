@@ -18,6 +18,7 @@ import * as H from './habito.js';
 import * as Tm from './telemetria.js';
 import * as C from './curso.js';
 import * as V from './video.js';
+import * as Br from './braco.js';
 import {fraseDoDia} from './frases.js';
 import {parseProgressao, parseLinha, conjuntoEscala, freqMidi, nomeMidi, nomePc, CORDAS, AFINACOES, gerarWalking, NOMES, ESCALAS} from './musica.js';
 
@@ -207,7 +208,7 @@ function comemorar(eventos, aprovado) {
 }
 
 // ---------- roteador ----------
-const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, exame: telaExame, portfolio: telaPortfolio, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a)};
+const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, exame: telaExame, portfolio: telaPortfolio, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a), braco: telaBraco};
 let jaPintou = false;
 function ir() {
 	// volta sem culpa: o dia de volta que virou presença ganha o bônus; semana de 3 dias consertada
@@ -245,7 +246,7 @@ function irAgora() {
 	const [nome, arg] = caminho.split('/');
 	const params = new URLSearchParams(q);
 	(rotas[nome] ?? telaHoje)(arg, params);
-	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', exame: 'mapa', portfolio: 'perfil', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido'}[nome] ?? nome;
+	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', exame: 'mapa', portfolio: 'perfil', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido', braco: 'mapa'}[nome] ?? nome;
 	$$('nav a').forEach((a) => a.classList.toggle('ativo', a.getAttribute('href') === `#${aba}`));
 	window.scrollTo(0, 0);
 }
@@ -760,6 +761,7 @@ function telaMapa() {
 	${t ? `<section class="temporada entra"><div class="cab"><span class="tl">TEMPORADA ${t.n} · SEMANA ${t.semana} DE 12</span><span class="tl ouro">${t.nivel ?? ''}</span></div>
 		<div class="trilho-12">${[...Array(12)].map((_, i) => `<i class="${i + 1 < t.semana ? 'f' : i + 1 === t.semana ? 'a' : ''} ${i === 5 || i === 11 ? 'marco' : ''}"></i>`).join('')}</div>
 		<b>${esc(t.info.tema)}</b><span class="peq">${t.info.tipo === 'normal' ? 'Foco da semana: estes drills vêm primeiro no plano.' : t.info.tipo === 'meio' ? 'Semana 6: o exame entra no plano como ensaio. Passou, pula o nível.' : t.info.tipo === 'final' ? 'Semana 12: exame do nível e o take final da temporada.' : ''}</span></section>` : ''}
+	<a class="cartao link-relampago link-braco" href="#braco"><span>▦</span><div><b>Braço pessoal</b><small>O braço em perspectiva com o mapa de calor dos seus erros, da leitura e de onde você não vai. Toque numa região e ela vira drill.</small></div><span>›</span></a>
 	<div class="niveis">${ns.map((n) => {
 		const est = C.passou(n) ? 'feito' : n === atual ? 'atual' : 'adiante';
 		const pct = Math.round(C.progressoNivel(n) * 100);
@@ -771,6 +773,85 @@ function telaMapa() {
 		</section>`;
 	}).join('')}</div>`;
 	animar();
+}
+
+// ---------- Braço pessoal (fase 5) ----------
+// O braço em pé (casa 0 em cima), inclinado em perspectiva, com o mapa de calor da camada escolhida.
+// Tocar numa casa seleciona a região de 5 casas em volta; dali sai o drill dela.
+function svgBraco(camada, sel) {
+	const {afin, celulas} = Br.celulas(camada);
+	const S = afin.length, W = 320, mx = 26, larg = (W - mx * 2) / S, hNut = 34, hCasa = 40;
+	const y = (casa) => (casa === 0 ? 0 : hNut + (casa - 1) * hCasa);
+	const h = (casa) => (casa === 0 ? hNut : hCasa);
+	const H = hNut + Br.CASAS * hCasa;
+	const o = [`<svg class="braco-svg" viewBox="0 0 ${W} ${H + 8}" width="100%">`,
+		`<defs><linearGradient id="madeira" x1="0" x2="1"><stop offset="0" stop-color="#15110d"/><stop offset=".5" stop-color="#1f1913"/><stop offset="1" stop-color="#15110d"/></linearGradient></defs>`,
+		`<rect x="${mx - 6}" y="${hNut}" width="${W - mx * 2 + 12}" height="${H - hNut}" rx="4" fill="url(#madeira)" class="br-madeira"/>`];
+	for (const c of [3, 5, 7, 9, 15]) o.push(`<circle cx="${W / 2}" cy="${y(c) + hCasa / 2}" r="4" class="br-marca"/>`);
+	o.push(`<circle cx="${W / 2 - larg}" cy="${y(12) + hCasa / 2}" r="4" class="br-marca"/><circle cx="${W / 2 + larg}" cy="${y(12) + hCasa / 2}" r="4" class="br-marca"/>`);
+	for (const c of celulas) {
+		const x = mx + afin.indexOf(c.corda) * larg;
+		let fill = 'transparent', op = 0;
+		if (c.nivel != null) {
+			if (camada === 'cobertura') (fill = '#f5b84a'), (op = 0.06 + (1 - c.nivel) * 0.7);
+			else (fill = `hsl(${42 - 30 * c.nivel} 95% ${58 - 6 * c.nivel}%)`), (op = 0.22 + 0.62 * c.nivel);
+		}
+		o.push(`<rect x="${x + 2}" y="${y(c.casa) + 2}" width="${larg - 4}" height="${h(c.casa) - 4}" rx="6" fill="${fill}" fill-opacity="${op.toFixed(2)}" class="br-cel" data-casa="${c.casa}" data-corda="${c.corda}"><title>${c.corda}${c.casa}: ${esc(c.rotulo)}</title></rect>`);
+		o.push(`<text x="${x + larg - 7}" y="${y(c.casa) + h(c.casa) - 7}" class="br-nome" text-anchor="end">${nomePc(c.midi)}</text>`);
+	}
+	o.push(`<line x1="${mx - 6}" x2="${W - mx + 6}" y1="${hNut}" y2="${hNut}" class="br-pestana"/>`);
+	for (let c = 1; c <= Br.CASAS; c++) o.push(`<line x1="${mx - 6}" x2="${W - mx + 6}" y1="${y(c) + hCasa}" y2="${y(c) + hCasa}" class="br-traste"/>`);
+	for (const c of [1, 3, 5, 7, 9, 12, 15]) o.push(`<text x="${mx - 12}" y="${y(c) + hCasa / 2 + 4}" class="br-num" text-anchor="end">${c}</text>`);
+	afin.forEach((cd, i) => {
+		const x = mx + i * larg + larg / 2;
+		o.push(`<line x1="${x}" x2="${x}" y1="4" y2="${H}" class="br-corda" stroke-width="${(2.6 - i * 0.45).toFixed(2)}"/><text x="${x}" y="${hNut / 2 + 5}" class="br-solta" text-anchor="middle">${cd}</text>`);
+	});
+	if (sel != null) o.push(`<rect x="${mx - 9}" y="${y(Math.max(1, sel))}" width="${W - mx * 2 + 18}" height="${y(sel + Br.JANELA) - y(Math.max(1, sel))}" rx="8" class="br-sel"/>`);
+	o.push('</svg>');
+	return o.join('');
+}
+function telaBraco(arg, q) {
+	let camada = q?.get?.('c');
+	if (!camada) {
+		try {
+			camada = localStorage.getItem('radix-camada-braco');
+		} catch {}
+	}
+	if (!Br.CAMADAS[camada]) camada = 'precisao';
+	let sel = null, plano = false;
+	const desenhar = () => {
+		const pior = Br.piorRegiao(camada);
+		const reg = sel != null ? Br.regiao(sel, camada) : null;
+		const gerados = Object.values(Br.estadoBraco().drills);
+		const faixa = (ini) => `casas ${ini || 1} a ${ini + Br.JANELA - 1}`;
+		tela.innerHTML = `<a class="voltar" href="#mapa">‹ Mapa</a><div class="topo"><div><div class="saudacao">Seu braço, medido</div><h1>Braço pessoal</h1></div></div>
+		<div class="camadas-braco">${Object.entries(Br.CAMADAS).map(([k, c]) => `<button data-c="${k}" class="${k === camada ? 'ativo' : ''}">${c.nome}</button>`).join('')}</div>
+		<p class="peq">${esc(Br.CAMADAS[camada].desc)}</p>
+		<div class="cartao leitura-braco">${pior ? `<span class="tl">REGIÃO MAIS FRACA</span><b>${faixa(pior.casaIni)}</b><span class="peq">${pior.fracas.slice(0, 3).map((c) => `${c.corda}${c.casa} ${esc(c.rotulo)}`).join(' · ') || 'nenhuma casa fraca: só a menos firme das regiões'}</span>` : `<span class="tl">SEM DADO AINDA</span><span class="peq">${camada === 'precisao' || camada === 'cobertura' ? 'Grave takes de drills com tablatura: cada nota entra na sua corda e casa.' : camada === 'leitura' ? 'Jogue a Leitura relâmpago ou a corrida.' : 'Jogue o Jogo do braço escolhendo uma corda.'}</span>`}</div>
+		<div class="braco-3d ${plano ? 'plano' : ''}"><div class="braco-incl">${svgBraco(camada, sel)}</div></div>
+		<label class="mini-chave"><input type="checkbox" id="plano" ${plano ? 'checked' : ''}> ver plano (sem perspectiva)</label>
+		<p class="peq legenda-braco">${camada === 'cobertura' ? '<span class="br-firme">■</span> muito tocada · escuro: nunca tocada em take' : '<span class="br-firme">■</span> firme <span class="br-meio">■</span> no meio <span class="br-fraca">■</span> fraca · sem cor: sem dado'}</p>
+		<div id="regiao-braco">${reg ? `<section class="cartao regiao-braco entra"><span class="tl">REGIÃO · ${faixa(reg.casaIni).toUpperCase()}</span>
+			<p class="peq">${reg.medidas ? `${reg.medidas} casas medidas nesta camada. ${reg.fracas.length ? `Fracas: ${reg.fracas.slice(0, 4).map((c) => `${c.corda}${c.casa} (${esc(c.rotulo)})`).join(' · ')}.` : 'Nenhuma fraca.'}` : 'Sem dado desta camada aqui: o drill usa as outras camadas e, sem nada, a posição cromática.'}</p>
+			<button class="principal" id="gerar">Gerar o drill desta região</button></section>` : '<p class="peq">Toque numa casa para escolher a região.</p>'}</div>
+		${gerados.length ? `<h2>Drills do seu braço</h2>${gerados.map((g) => `<a class="cartao link-relampago" href="#drill/${g.id}"><span>▦</span><div><b>${esc(g.titulo)}</b><small>${esc(g.objetivo)} Gerado em ${g.gerado}.</small></div><span>›</span></a>`).join('')}` : ''}`;
+		$$('.camadas-braco button').forEach((b) => (b.onclick = () => {
+			camada = b.dataset.c;
+			try {
+				localStorage.setItem('radix-camada-braco', camada);
+			} catch {}
+			desenhar();
+		}));
+		$('#plano').onchange = (e) => ((plano = e.target.checked), desenhar());
+		$$('.br-cel').forEach((r) => (r.onclick = () => {
+			sel = Br.inicioRegiao(Number(r.dataset.casa));
+			desenhar();
+			$('#regiao-braco').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+		}));
+		const g = $('#gerar');
+		if (g) g.onclick = () => (location.hash = `#drill/${Br.gerarDrill(sel).id}`);
+	};
+	desenhar();
 }
 
 // ---------- Drill ----------
@@ -821,8 +902,8 @@ function telaDrill(id, q) {
 	const prova = modProva ? modProva.estado() : null;
 	const fracBpm = d.bpm.inicio === d.bpm.meta ? 1 : (bpm - d.bpm.inicio) / (d.bpm.meta - d.bpm.inicio);
 	tela.innerHTML = `
-	${sessao ? `<div class="barra-sessao"><span>Treino</span><div class="pontos">${etapas.map((i) => `<i class="${plano.feitos[chave(i)] ? 'f' : i.id === d.id ? 'a' : ''}"></i>`).join('')}</div><a href="#hoje">Sair</a></div>` : `<a class="voltar" href="${modProva ? modProva.voltar : `#modulo/${d.modulo.id}`}">‹ ${esc(modProva ? modProva.titulo : d.modulo.titulo)}</a>`}
-	<span class="etiqueta ${modProva ? 'prova' : d.modulo.trilha}">${modProva ? `${esc(modProva.titulo)} · etapa ${prova.etapa + 1} de ${prova.drills.length}${modProva.nota ? ` · nota ≥ ${modProva.nota}` : ''}` : `Trilha ${d.modulo.trilha} · módulo ${E.programa.modulos.filter((m) => m.trilha === d.modulo.trilha).indexOf(d.modulo) + 1}`}</span>
+	${sessao ? `<div class="barra-sessao"><span>Treino</span><div class="pontos">${etapas.map((i) => `<i class="${plano.feitos[chave(i)] ? 'f' : i.id === d.id ? 'a' : ''}"></i>`).join('')}</div><a href="#hoje">Sair</a></div>` : `<a class="voltar" href="${modProva ? modProva.voltar : d.modulo.virtual ? '#braco' : `#modulo/${d.modulo.id}`}">‹ ${esc(modProva ? modProva.titulo : d.modulo.titulo)}</a>`}
+	<span class="etiqueta ${modProva ? 'prova' : d.modulo.trilha}">${modProva ? `${esc(modProva.titulo)} · etapa ${prova.etapa + 1} de ${prova.drills.length}${modProva.nota ? ` · nota ≥ ${modProva.nota}` : ''}` : d.modulo.virtual ? `Braço pessoal · gerado em ${d.gerado ?? ''}` : `Trilha ${d.modulo.trilha} · módulo ${E.programa.modulos.filter((m) => m.trilha === d.modulo.trilha).indexOf(d.modulo) + 1}`}</span>
 	<h1>${esc(d.titulo)}</h1>
 	<p class="objetivo">${esc(d.objetivo)}</p>
 	${d.instrucao ? `<p class="sub">${esc(d.instrucao)}</p>` : ''}
@@ -1153,6 +1234,8 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	const confiavel = refinada != null || E.latencia() != null;
 	const args = argsTake(d, eventos, tempos, bpm, take, ag, lat, confiavel);
 	const res = avaliar(take.dados, take.sr, args.esperado, args.opcoes);
+	// braço pessoal: só take que de fato foi tocado (metade das notas casadas ou mais)
+	if (res.contagem.casadas >= res.contagem.esperadas * 0.5) Br.registrarTake(args.esperado, res.notasTake);
 	const takeId = `${Date.now()}`;
 	const pacote = {formato: 'radix-take', versao: 1, drill: d.id, titulo: d.titulo, bpm, tempos, data: E.hoje(), hora: new Date().toTimeString().slice(0, 5), sr: take.sr, lat, latRefinada: refinada != null, confiavel, esperado: args.esperado, opcoes: args.opcoes,
 		resumo: {nota: res.nota, aprovado: res.aprovado, dv: res.tempo.desvio, md: res.tempo.media, ac: res.notas?.acerto ?? null, dn: res.dinamica?.desvio ?? null}, met: E.metricas(res)};
@@ -2421,17 +2504,20 @@ function ferrAfinador(el) {
 // Mede o tempo de leitura de cada nota; as lentas e as erradas voltam mais.
 function ferrLeitura(el) {
 	const L = Lt.estadoLeitura();
-	let nivel = 1;
+	let nivel = 1, modo = 'relampago';
 	try {
 		nivel = Number(localStorage.getItem('radix-nivel-leitura')) || 1;
+		modo = localStorage.getItem('radix-modo-leitura') === 'corrida' ? 'corrida' : 'relampago';
 	} catch {}
 	const desenhar = () => {
 		const n = Lt.NIVEIS.find((x) => x.id === nivel);
-		el.innerHTML = `<div class="niveis-leitura">${Lt.NIVEIS.map((x) => `<button data-n="${x.id}" class="${x.id === nivel ? 'ativo' : ''}"><b>${x.id}</b><small>${esc(x.nome)}</small>${L.recordes[x.id] ? `<i>${L.recordes[x.id]}/min</i>` : ''}</button>`).join('')}</div>
-		<p class="sub" style="margin-top:8px">${esc(n.desc)}.</p>
+		const corrida = modo === 'corrida';
+		el.innerHTML = `<div class="modos-leitura"><button data-m="relampago" class="${corrida ? '' : 'ativo'}">Relâmpago · 60 s</button><button data-m="corrida" class="${corrida ? 'ativo' : ''}">Corrida · sem fim</button></div>
+		<div class="niveis-leitura">${Lt.NIVEIS.map((x) => `<button data-n="${x.id}" class="${x.id === nivel ? 'ativo' : ''}"><b>${x.id}</b><small>${esc(x.nome)}</small>${(corrida ? L.recordesCorrida?.[x.id] : L.recordes[x.id]) ? `<i>${corrida ? `${L.recordesCorrida[x.id]} c.` : `${L.recordes[x.id]}/min`}</i>` : ''}</button>`).join('')}</div>
+		<p class="sub" style="margin-top:8px">${esc(n.desc)}.${corrida ? ' Dois compassos à vista: toque na ordem, sem parar, de olho no próximo. 3 erros e acaba.' : ''}</p>
 		<div class="cartao palco-leitura"><div id="tom-rodada" class="peq"></div><div id="pauta-alvo">${notaSolta(52, {}).svg}</div>
 			<div class="placar-leitura"><span class="cronometro" id="tempo">60</span><span id="retorno" class="retorno"></span><span class="cronometro" id="pontos">0</span></div></div>
-		<div class="botoes"><button class="principal grande" id="jogar">▶ Ler (60 s)</button></div>
+		<div class="botoes"><button class="principal grande" id="jogar">${corrida ? '▶ Ler sem parar' : '▶ Ler (60 s)'}</button></div>
 		<label class="mini-chave"><input type="checkbox" id="qq-oitava"> aceitar qualquer oitava (se o microfone confundir o grave)</label>
 		<p class="peq">Notação de baixo: soa uma oitava abaixo do escrito. A corda E solta é o Mi na 1ª linha suplementar de baixo. O app só aceita a nota na oitava escrita: é aí que mora a leitura de verdade (posição no braço).</p>
 		<h2>Mapa da sua leitura</h2>
@@ -2444,8 +2530,105 @@ function ferrLeitura(el) {
 			} catch {}
 			desenhar();
 		}));
-		$('#jogar').onclick = jogar;
+		$$('.modos-leitura button').forEach((b) => (b.onclick = () => {
+			modo = b.dataset.m;
+			try {
+				localStorage.setItem('radix-modo-leitura', modo);
+			} catch {}
+			desenhar();
+		}));
+		$('#jogar').onclick = corrida ? jogarCorrida : jogar;
 	};
+	// Leitura corrida: pauta sem fim, dois compassos à vista (o de agora e o próximo). Toca na ordem,
+	// sem relógio; mede o tempo de cada compasso. 3 erros e acaba.
+	const jogarCorrida = async () => {
+		await carregarCom(A.GRUPOS.ui);
+		const arm = nivel === 4 ? Lt.armaduraSorteada() : 0;
+		const qqOitava = $('#qq-oitava').checked;
+		$('#tom-rodada').textContent = nivel === 4 ? `Armadura: ${Lt.nomeTom(arm)}` : '';
+		const pc = (m) => ((m % 12) + 12) % 12;
+		let ultimaSorteada = null;
+		const compasso = () => [0, 1, 2, 3].map(() => (ultimaSorteada = Lt.sortear(nivel, arm, ultimaSorteada)));
+		let cur = compasso(), prox = compasso(), i = 0, erros = 0, inicioC = 0, inicioN = 0, ativo = true;
+		const tempos = [];
+		let ultimo = null, estavel = 0, errouEsta = false, anterior = null;
+		const pintar = () => {
+			const ev = [...cur, ...prox].map((a, k) => ({t: k, d: 1, midi: Lt.somAlvo(a)}));
+			$('#pauta-alvo').innerHTML = `<div class="pauta-corrida">${renderPartitura(ev, {tempos: 4, largura: 380, arm}).svg}</div>`;
+			marcar();
+		};
+		const marcar = () => $$('#pauta-alvo .pt-cabeca').forEach((el, k) => (el.classList.toggle('agora', k === i), el.classList.toggle('lida', k < i)));
+		$('.palco-leitura').insertAdjacentHTML('beforeend', '<div class="tempos-corrida" id="barras-corrida"></div>');
+		const barras = () => ($('#barras-corrida').innerHTML = `${tempos.slice(-24).map((ms) => `<i class="${ms > 4 * 1500 ? 'lento' : ''}" style="height:${Math.min(100, (ms / 8000) * 100)}%"></i>`).join('')}`);
+		const acabar = () => {
+			if (!ativo) return;
+			ativo = false;
+			fim?.();
+			const r = Lt.fimCorrida(nivel, {compassos: tempos.length, erros, ms: tempos});
+			const ev = J.aposLeitura(nivel, tempos.length * 4, r.recorde);
+			desenhar();
+			const med = r.msMedio;
+			$('#pauta-alvo').innerHTML = `<div class="fim-leitura"><b>${tempos.length}</b><span>compassos lidos</span>
+				<div class="medidas"><div><span>Por compasso</span><b>${med ? (med / 1000).toFixed(1).replace('.', ',') : '–'} s</b></div><div><span>Leitura em</span><b>${r.bpm ?? '–'} BPM</b></div><div><span>Recorde</span><b>${Lt.estadoLeitura().recordesCorrida?.[nivel] ?? 0}</b></div></div>
+				${tempos.length ? `<div class="tempos-corrida">${tempos.slice(-24).map((ms) => `<i class="${ms > 4 * 1500 ? 'lento' : ''}" style="height:${Math.min(100, (ms / 8000) * 100)}%"></i>`).join('')}</div>` : ''}
+				<p class="peq">"Leitura em" é o andamento de semínimas em que você lê hoje sem parar (4 notas por compasso). ${r.bpm ? `Para ler um drill sem travar, comece a uns 70% disso: ${Math.min(120, Math.max(40, Math.round((r.bpm * 0.7) / 4) * 4))} BPM.` : ''}</p></div>`;
+			comemorar(ev, r.recorde);
+		};
+		let fim;
+		try {
+			fim = await escutar((m) => {
+				if (m == null || !ativo) return;
+				const r = Math.round(m);
+				estavel = r === ultimo ? estavel + 1 : 0;
+				ultimo = r;
+				const alvo = cur[i];
+				const som = Lt.somAlvo(alvo);
+				const certo = qqOitava ? pc(r) === pc(som) : r === som;
+				const agora = performance.now();
+				if (estavel >= 2 && certo) {
+					Lt.registrar(alvo, agora - inicioN, true);
+					anterior = som;
+					estavel = -2;
+					errouEsta = false;
+					inicioN = agora;
+					i++;
+					if (i === 4) {
+						tempos.push(agora - inicioC);
+						inicioC = agora;
+						cur = prox;
+						prox = compasso();
+						i = 0;
+						$('#pontos').textContent = tempos.length;
+						barras();
+						pintar();
+						A.somUI('xp');
+					} else marcar();
+					return;
+				}
+				if (estavel >= 3 && agora - inicioN > 400 && !certo && (anterior == null || pc(r) !== pc(anterior)) && pc(r) !== pc(som) && !errouEsta) {
+					errouEsta = true;
+					erros++;
+					Lt.registrar(alvo, 0, false);
+					$('#tempo').textContent = `${3 - erros}♥`;
+					A.somUI('erro');
+					if (erros >= 3) acabar();
+				}
+			});
+		} catch {
+			$('#retorno').textContent = 'Microfone negado.';
+			return;
+		}
+		$$('.niveis-leitura button, .modos-leitura button').forEach((b) => (b.disabled = true));
+		$('#jogar').textContent = '■ Parar';
+		$('#jogar').onclick = acabar;
+		$('#tempo').textContent = '3♥';
+		$('#pontos').textContent = '0';
+		inicioC = inicioN = performance.now();
+		pintar();
+		const teto = setTimeout(acabar, 10 * 60 * 1000);
+		parar.push(() => (clearTimeout(teto), (ativo = false)));
+	};
+
 	const jogar = async () => {
 		await carregarCom(A.GRUPOS.ui);
 		const arm = nivel === 4 ? Lt.armaduraSorteada() : 0;
@@ -2551,11 +2734,12 @@ function ferrBraco(el) {
 		const naturais = [0, 2, 4, 5, 7, 9, 11];
 		const pool = $('#bn').value === 'nat' ? naturais : [...Array(12).keys()];
 		const corda = $('#bc').value;
-		let alvo = -1, pontos = 0, estavel = 0, ultimo = null;
+		let alvo = -1, pontos = 0, estavel = 0, ultimo = null, mostradoEm = 0;
 		const sortear = () => {
 			let n;
 			do n = pool[Math.floor(Math.random() * pool.length)]; while (n === alvo);
 			alvo = n;
+			mostradoEm = performance.now();
 			$('#alvo').classList.remove('acertou');
 			$('#alvo').innerHTML = `<b>${nomePc(alvo)}</b><div class="sub">${corda ? `na corda ${corda}` : 'em qualquer corda'}</div>`;
 		};
@@ -2569,6 +2753,8 @@ function ferrBraco(el) {
 				const naCorda = !corda || (r >= CORDAS[corda] && r <= CORDAS[corda] + 12);
 				if (estavel >= 2 && ((r % 12) + 12) % 12 === alvo && naCorda) {
 					pontos++;
+					// com a corda pedida, a casa é certa: entra na camada "busca" do braço pessoal
+					if (corda) Br.registrarBusca(corda, r - CORDAS[corda], performance.now() - mostradoEm);
 					$('#pontos').textContent = `${pontos} notas`;
 					$('#alvo').classList.add('acertou');
 					A.somUI('xp');
@@ -2591,6 +2777,7 @@ function ferrBraco(el) {
 				fim();
 				$('#jogar').disabled = false;
 				const ev = J.aposBraco(pontos);
+				E.salvar();
 				$('#alvo').innerHTML = `<b>${pontos}</b><div class="sub">notas por minuto · recorde ${J.estadoJogo().recordes.braco}</div>`;
 				comemorar(ev, pontos > 0 && ev.some((e) => e.tipo === 'recorde'));
 			}

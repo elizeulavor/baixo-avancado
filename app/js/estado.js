@@ -23,7 +23,7 @@ function padrao() {
 
 // Versão do formato dos dados. Mudou o formato: suba a versão e escreva a migração em migrar();
 // quem já usa o app abre e continua de onde estava.
-export const VERSAO = 4;
+export const VERSAO = 5;
 function migrar(s) {
 	const v = s.versao ?? 1;
 	if (v < 2) {
@@ -45,6 +45,11 @@ function migrar(s) {
 	if (v < 4) {
 		// v4: níveis R4-R9 com exame, temporada de 12 semanas e rubrica da prova da semana
 		s.curso ??= {temporada: null, exames: {}, rubricas: {}};
+	}
+	if (v < 5) {
+		// v5: braço pessoal (precisão por corda e casa, busca do jogo do braço, drills das regiões)
+		// e leitura corrida (rodadas com tipo)
+		s.braco ??= {pos: {}, busca: {}, drills: {}};
 	}
 	s.versao = VERSAO;
 	return s;
@@ -185,7 +190,9 @@ export function nivelFronteira(jogo, total) {
 export const totalEstrelasGroove = () => Object.values(grooveGeral().jogos).reduce((s, j) => s + Object.values(j.estrelas).reduce((a, b) => a + b, 0), 0);
 
 export const todosDrills = () => programa.modulos.flatMap((m) => m.drills.map((d) => ({...d, modulo: m})));
-export const drillPorId = (id) => todosDrills().find((d) => d.id === id);
+// drills gerados no braço pessoal (braco-p<casa>): fora do programa, num módulo próprio
+export const MODULO_BRACO = {id: 'braco', trilha: 'A', titulo: 'Braço pessoal', drills: [], virtual: true};
+export const drillPorId = (id) => todosDrills().find((d) => d.id === id) ?? (estado.braco?.drills?.[id] ? {...estado.braco.drills[id], modulo: MODULO_BRACO} : undefined);
 export const groovePorId = (id) => grooves.find((g) => g.id === id);
 
 export function progresso(d) {

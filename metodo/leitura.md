@@ -48,3 +48,13 @@ Metas de referência (a confirmar com os dados do aluno): nível 2 com ≥ 30 no
 ≤ 1,5 s; nível 4 com ≥ 25 notas/min.
 
 Não validado com baixo real: a detecção ao vivo da corda E solta (41 Hz) no microfone do celular.
+
+## Leitura corrida (Radix 2, fase 5)
+
+Na Leitura relâmpago, modo "Corrida · sem fim": dois compassos de semínimas à vista (o de agora em
+cima, o próximo esmaecido embaixo). O aluno toca na ordem, sem relógio; cada compasso lido sai da tela
+e um novo entra. 3 erros e acaba. Mede o tempo de cada compasso; "Leitura em N BPM" é 240000 / a
+mediana do tempo por compasso (a mediana para um compasso travado não estragar). Sugere começar os
+drills de leitura a 70% disso (entre 40 e 120). Cada nota alimenta o mesmo mapa da leitura e o sorteio
+adaptativo do relâmpago (as lentas voltam). Recorde por nível em `leitura.recordesCorrida`; rodadas com
+`tipo: 'corrida'` em `leitura.rodadas` (`{compassos, erros, ms, bpm}`).

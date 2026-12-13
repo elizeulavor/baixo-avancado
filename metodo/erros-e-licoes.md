@@ -76,3 +76,9 @@ Cada linha: data, o que aconteceu, a regra que ficou.
 - **Baixo sintético com corte seco no fim da nota cria ataque falso** (o degrau vira fluxo espectral). Nos testes, soltura de 40 ms em curva e harmônicos que decaem: sem isso o teste do estúdio achava 46 ataques em 31 notas.
 - **Espectrograma de baixo:** `showspectrumpic` em 44,1 kHz gasta a resolução até 22 kHz e o grave some. Reamostrar a 2400 Hz antes deixa as notas de 40 a 400 Hz legíveis.
 - **Python novo demais:** MediaPipe e PyTorch não têm pacote para o Python mais recente (3.15). O estúdio procura 3.12, 3.11, 3.10 primeiro.
+
+## 2026-12-13 · Fase 5 (braço e leitura corrida)
+
+- **Braço em perspectiva:** com `transform-origin` no topo, `rotateX` positivo traz a parte de baixo para perto e o braço estoura a largura do celular. Negativo faz o braço sumir ao longe; a caixa continua com a altura antiga, então uma margem negativa tira o vazio embaixo.
+- **Drill gerado fora do programa:** `drillPorId` precisa achar o drill do braço (`estado.braco.drills`) com um módulo virtual, senão a tela do drill volta para o mapa. O voltar do drill e a etiqueta da trilha testam `modulo.virtual`.
+- **Pauta com 2 compassos numa linha fica pequena demais no celular:** em largura 380 o `layoutPartitura` põe um compasso por linha, e as notas ficam maiores.

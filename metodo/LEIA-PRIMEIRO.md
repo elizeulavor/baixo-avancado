@@ -35,6 +35,23 @@ que está bom: o take passa ou não passa. O BPM só sobe quando passa.
   7ª nos tétrades), a escala que eu escolheria e o porquê, olhando o acorde seguinte. Regras em
   `progmus.js` (`escolha`); é raciocínio de improvisador, não a única resposta.
 
+## Braço pessoal (Radix 2, fase 5)
+
+Mapa > Braço pessoal (`app/js/braco.js`): o braço em pé, em perspectiva, com 4 camadas medidas:
+
+- **precisão:** cada nota dos takes de drills com tablatura, na corda e casa escritas (erro = errada ou
+  faltou; ±ms das certas). Só entra take com metade das notas casadas ou mais. Casa com menos de 3
+  notas fica sem cor;
+- **leitura:** tempo de leitura da pauta (relâmpago e corrida) por altura, pintado em toda casa que dá a nota;
+- **busca:** tempo para achar a nota no Jogo do braço quando a corda é pedida;
+- **cobertura:** quantas notas de take caíram em cada casa.
+
+Tocar numa casa escolhe a região de 5 casas em volta; "Gerar o drill" cria `braco-p<casa inicial>` com
+as 8 notas mais fracas da região (todas as camadas somadas), sobe e desce em colcheias, 60 a 100 BPM.
+Fica em `estado.braco.drills` (fora do `programa.json`, módulo virtual "Braço pessoal"); gerar de novo
+a mesma região mantém o id e o progresso. No `/revisar`, `estado.braco.pos["A:7"] = {n, e, dv}` mostra
+onde o aluno erra no braço.
+
 ## Plano do dia (montado pelo app)
 
 | Minutos | Itens |
