@@ -1,0 +1,11 @@
+{
+ "regras": "Seis níveis, R4 a R9. Cada nível junta módulos das duas trilhas e fecha com um exame: 3 peças sorteadas do nível, no BPM meta, aprovadas em sequência e com nota mínima. O exame pode ser feito a qualquer hora (é o nivelamento: quem passa pula o nível). Temporada = 12 semanas a partir de uma segunda-feira; semana 6 é o ensaio do exame, semana 12 o exame.",
+ "niveis": [
+  {"id": "R4", "nome": "Fundação medida", "meta": "Tempo sem depender do clique e tétrades em todo o braço.", "modulos": ["a1", "b1"], "exame": {"pecas": 3, "nota": 85}},
+  {"id": "R5", "nome": "Controle", "meta": "Volume igual nas quatro cordas e os modos aplicados.", "modulos": ["a2", "b2"], "exame": {"pecas": 3, "nota": 85}},
+  {"id": "R6", "nome": "Condução", "meta": "Mão esquerda econômica e walking que conduz a forma.", "modulos": ["a3", "b3"], "exame": {"pecas": 3, "nota": 87}},
+  {"id": "R7", "nome": "Groove", "meta": "Ghost notes, linguagem brasileira, deslocamento e polirritmia.", "modulos": ["a4", "b4", "a7"], "exame": {"pecas": 3, "nota": 87}},
+  {"id": "R8", "nome": "Linguagem", "meta": "Slap, leitura, ouvido e o choro como segunda voz.", "modulos": ["a5", "b5", "b7"], "exame": {"pecas": 3, "nota": 88}},
+  {"id": "R9", "nome": "Voz própria", "meta": "Double thumb e improviso com notas-alvo e motivo.", "modulos": ["a6", "b6"], "exame": {"pecas": 3, "nota": 90}}
+ ]
+}
