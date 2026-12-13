@@ -15,6 +15,7 @@ import * as Pm from './progmus.js';
 import * as R from './raiox.js';
 import * as P from './professor.js';
 import * as H from './habito.js';
+import * as Tm from './telemetria.js';
 import {fraseDoDia} from './frases.js';
 import {parseProgressao, parseLinha, conjuntoEscala, freqMidi, nomeMidi, nomePc, CORDAS, AFINACOES, gerarWalking, NOMES, ESCALAS} from './musica.js';
 
@@ -199,16 +200,29 @@ function comemorar(eventos, aprovado) {
 
 // ---------- roteador ----------
 const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a)};
+let jaPintou = false;
 function ir() {
 	// volta sem culpa: o dia de volta que virou presença ganha o bônus; semana de 3 dias consertada
 	// (antes de pintar, para a tela já mostrar o XP e a semana certos)
 	const b = H.bonusDeRetorno();
 	const ev = b ? J.bonus(b, 'Voltou') : null;
 	const consertou = H.verificarConserto();
-	const pintar = () => irAgora();
+	// View Transition só depois da primeira tela, e com rede de segurança: se o navegador não
+	// desenhar quadro (aba em segundo plano, app voltando do fundo), a tela pinta mesmo assim
+	let pintou = false;
+	const pintar = () => {
+		if (pintou) return;
+		pintou = true;
+		irAgora();
+	};
 	const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-	if (document.startViewTransition && !calmo && document.visibilityState === 'visible') document.startViewTransition(pintar);
-	else pintar();
+	if (jaPintou && document.startViewTransition && !calmo && document.visibilityState === 'visible') {
+		try {
+			document.startViewTransition(pintar);
+		} catch {}
+		setTimeout(pintar, 150);
+	} else pintar();
+	jaPintou = true;
 	if (ev) setTimeout(() => {
 		toast('↺', 'Voltou', `+${b} XP. O que conta é voltar.`);
 		comemorar(ev, false);
@@ -649,7 +663,7 @@ function telaDrill(id, q) {
 		<button id="lento">▶ 70%</button>
 	</div>
 	<div id="rx-vivo-caixa"></div>
-	<div class="botoes linha-treino"><button id="treinar">🔁 Treinar sem gravar</button><label class="mini-chave"><input type="checkbox" id="tr-modelo"> baixo do modelo junto</label></div>
+	<div class="botoes linha-treino"><button id="treinar">🔁 Treinar sem gravar</button><label class="mini-chave"><input type="checkbox" id="tr-modelo"> baixo do modelo junto</label><label class="mini-chave"><input type="checkbox" id="tele" ${usaTelemetria(d) ? 'checked' : ''}> gravar em telemetria (tela cheia)</label></div>
 	<div class="nivel-mic"><div id="nivel"></div></div>
 	<p class="status-take" id="status">Treinar: o clique em loop, no BPM escolhido, sem avaliar. Gravar: contagem, take e nota.</p>
 	<div id="resultado"></div>
@@ -735,6 +749,10 @@ function telaDrill(id, q) {
 		const b = Math.round(bpm * fator);
 		const r = A.tocarEventos(eventos, {bpm: b, tempos, clickModo: d.click === 'gap' ? 'normal' : d.click, voltas: 1});
 		cursor(r.inicio, b, 1);
+	};
+	$('#tele').onchange = (e) => {
+		E.estado.config.telemetria = e.target.checked;
+		E.salvar();
 	};
 	$('#modelo').onclick = () => tocarModelo(1);
 	$('#lento').onclick = () => tocarModelo(0.7);
@@ -894,7 +912,7 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	const ag = agendarCliques(d, bpm, tempos, total * voltas);
 	mostrarContagem(ag.contagem);
 	cursor(ag.inicio, bpm, voltas);
-	const pararVivo = constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag);
+	const pararVivo = constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag, stream);
 	parar.push(pararVivo);
 	bt.disabled = true;
 	bt.classList.add('ao-vivo');
@@ -966,7 +984,9 @@ function esperadoDoDrill(d, eventos, bpm) {
 
 // Constelação ao vivo: a cada 300 ms acha os ataques novos na gravação e põe cada um no raio da
 // nota esperada mais próxima. Latência ainda não refinada: posição aproximada (o Raio-X final é o exato).
-function constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag) {
+// Telemetria ligada (padrão fora dos drills de leitura): a tela cheia do take ao vivo (telemetria.js).
+const usaTelemetria = (d) => E.estado.config.telemetria ?? !(d.gerar?.tipo === 'leitura');
+function constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag, stream) {
 	const esperado = esperadoDoDrill(d, eventos, bpm).filter((e) => !e.pausa);
 	if (!esperado.length || d.modo === 'conjunto' || d.gradeLivre) return () => {};
 	const ctx = A.audio();
@@ -975,7 +995,8 @@ function constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag) {
 	const duracao = ag.fim - ag.inicio;
 	const nb = Math.max(1, Math.ceil(duracao / ((tempos * 60) / bpm) - 1e-6));
 	const centrada = E.latencia() == null;
-	$('#rx-vivo-caixa').innerHTML = `<div class="raiox-caixa vivo">${R.svgConstelacao([], {bpm, tempos, lim, nb, id: 'rx-vivo', vivo: true, tam: 260})}<p class="peq">Ao vivo, posição aproximada${centrada ? ', centrada na sua média (sem latência calibrada)' : ''}.</p></div>`;
+	const tm = usaTelemetria(d) ? Tm.abrir({bpm, tempos, esperado, lim, inicio: ag.inicio, fim: ag.fim, lat, centrada, agora: A.agora, stream, ctxAudio: ctx, nomeNota: (e) => (e.midi != null ? nomeMidi(e.midi).replace(/-?\d+$/, '') : ''), aoParar: () => ir()}) : null;
+	if (!tm) $('#rx-vivo-caixa').innerHTML = `<div class="raiox-caixa vivo">${R.svgConstelacao([], {bpm, tempos, lim, nb, id: 'rx-vivo', vivo: true, tam: 260})}<p class="peq">Ao vivo, posição aproximada${centrada ? ', centrada na sua média (sem latência calibrada)' : ''}.</p></div>`;
 	const usados = new Set();
 	const erros = [];
 	let ate = ag.inicio - 0.3;
@@ -1001,12 +1022,14 @@ function constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag) {
 			usados.add(best);
 			const erro = (rel - esperado[best].t) * 1000;
 			erros.push(erro);
-			R.acrescentar($('#rx-vivo'), {t: esperado[best].t, erro, fantasma: !!esperado[best].fantasma}, erros, {centrada});
+			if (tm) tm.ponto(esperado[best].t, erro, {fantasma: !!esperado[best].fantasma});
+			else R.acrescentar($('#rx-vivo'), {t: esperado[best].t, erro, fantasma: !!esperado[best].fantasma}, erros, {centrada});
 		}
 		ate = Math.max(ate, fimTr);
 	}, 300);
 	return () => {
 		clearInterval(timer);
+		tm?.fechar();
 		const c = $('#rx-vivo-caixa');
 		if (c) c.innerHTML = '';
 	};
@@ -1061,6 +1084,7 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 		<button id="denovo">● Gravar de novo</button>
 	</div>
 	${r.fala && P.escrito() ? `<div class="prof-inline"><b>Professor</b> ${esc(r.fala.txt)}</div>` : ''}
+	${blocoLaudo(r, d, crit)}
 	<div class="metricas">${res.itens.map((i) => {
 		const inv = ['Notas certas', 'Acentos', 'Notas fantasma', 'Crescendo', 'Pausas limpas', 'Legato'].includes(i.nome);
 		const escala = Math.max(i.limite * 2, Math.abs(i.valor) * 1.1, 1);
@@ -1101,6 +1125,56 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 	if (r.fala && r.agora && !P.escrito()) setTimeout(() => P.dizer(r.fala.txt, r.fala.tom), 700);
 	animar(el);
 	setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 150);
+}
+
+// ---------- Laudo do take (Radix 2, fase 2) ----------
+// Três anéis (tempo, notas, dinâmica), o bolso por semicolcheia (média e espalhamento de 1, e, &, a),
+// o empurra/segura por tempo do compasso, swing, duração, ataque, e este take contra o de 2 semanas atrás.
+// A camada de groove é informativa até ser validada com baixo real.
+function blocoLaudo(r, d, lim) {
+	const {res} = r;
+	const g = res.groove;
+	if (!g || !res.notasTake?.length) return '';
+	const item = (nomes) => res.itens.find((i) => nomes.includes(i.nome));
+	const iT = item(['Regularidade do tempo']), iN = item(['Notas certas']), iD = item(['Dinâmica uniforme', 'Acentos', 'Notas fantasma', 'Crescendo']);
+	const anelL = (i, rot, txt) => `<div><div class="anel-l">${anel(i ? i.nota / 100 : 0, {tam: 76, esp: 6, cor: !i ? '#333' : i.ok ? 'url(#gOuro)' : '#ff7a3d'})}<b>${i ? Math.round(i.nota) : '–'}</b></div><span class="tl">${rot}</span><small class="peq">${txt}</small></div>`;
+	// bolso: relativo à média do take quando a latência não é confiável
+	const ref = r.confiavel ? 0 : res.tempo.media;
+	const E40 = 40, Hc = 86;
+	const yb = (ms) => Hc / 2 + (Math.max(-E40, Math.min(E40, ms)) / E40) * (Hc / 2);
+	const colunas = g.semis.map((x) => {
+		if (!x.n) return `<div><div class="coluna"></div><b class="apagado">—</b><span class="tl">${x.nome}</span></div>`;
+		const m = x.media - ref, sd = x.dp ?? 0;
+		const cls = Math.abs(m) <= lim ? '' : m < 0 ? 'violeta' : 'fogo';
+		return `<div><div class="coluna"><div class="faixa-b" style="top:${yb(-lim)}px;height:${yb(lim) - yb(-lim)}px"></div><div class="disp" style="top:${yb(m - sd)}px;height:${Math.max(2, yb(m + sd) - yb(m - sd))}px"></div><div class="med ${cls}" style="top:${yb(m)}px"></div></div>
+			<b class="num">${m > 0 ? '+' : ''}${fmt(m)}</b><span class="tl">${x.nome} · ±${fmt(sd)}</span></div>`;
+	}).join('');
+	const temposTxt = g.tempos?.length ? g.tempos.map((x) => `${x.tempo}: ${x.media - ref > 0 ? '+' : ''}${fmt(x.media - ref)}`).join(' · ') : null;
+	const linhas = [];
+	if (g.swing) {
+		const sw = g.swing.media;
+		const alvo = d.swing ? 50 + d.swing * 25 : 50;
+		linhas.push(`<div><span class="tl">SWING (${g.swing.nivel})</span><b>${fmt(sw)}%</b><small>${sw < 54 ? 'reto' : sw < 62 ? 'leve' : sw < 70 ? 'tercinado' : 'pontuado'} · pedido ${fmt(alvo)}% · oscila ±${fmt(g.swing.dp, 1)}</small></div>`);
+	}
+	if (g.duracao) linhas.push(`<div><span class="tl">DURAÇÃO</span><b>${fmt(g.duracao.razao)}%</b><small>do escrito · cortou cedo ${fmt(g.duracao.cedo)}% · soou na pausa ${fmt(g.duracao.demais)}%</small></div>`);
+	if (g.ataque) linhas.push(`<div><span class="tl">ATAQUE</span><b>±${fmt(g.ataque.brilhoVar, 1)}%</b><small>variação do brilho entre notas iguais · subida ${fmt(g.ataque.subida)}±${fmt(g.ataque.subidaDp)} ms</small></div>`);
+	if (g.fantasmasSemQuerer != null) linhas.push(`<div><span class="tl">FANTASMAS SEM QUERER</span><b>${g.fantasmasSemQuerer}</b><small>notas cheias que saíram 15 dB abaixo</small></div>`);
+	// este take contra o de ~2 semanas atrás (ou o primeiro do drill)
+	const hist = (E.estado.drills[d.id]?.historico ?? []).filter((h) => h.met?.dv != null);
+	const limite = H.somaDias(E.hoje(), -12);
+	const antigo = [...hist].reverse().find((h) => h.data <= limite) ?? (hist.length > 1 ? hist[0] : null);
+	const dc = (x) => x.split('-').reverse().slice(0, 2).join('/');
+	const comp = antigo && antigo.data !== E.hoje() ? `<p class="comparado"><span class="tl">CONTRA ${dc(antigo.data)}</span><br>±${fmt(antigo.met.dv, 1)} ms a ${antigo.bpm} BPM → <b>±${fmt(res.tempo.desvio, 1)} ms</b> a ${r.bpm} BPM ${res.tempo.desvio < antigo.met.dv ? '<span class="tl bom">▼ mais apertado</span>' : '<span class="tl ruim">▲ mais solto</span>'}</p>` : '';
+	return `<section class="laudo">
+		<div class="cab" style="display:flex;justify-content:space-between"><span class="tl">LAUDO DO TAKE</span><span class="tl">${r.bpm} BPM</span></div>
+		<div class="aneis">${anelL(iT, 'TEMPO', iT ? `±${fmt(iT.valor, 1)} ms` : '')}${anelL(iN, 'NOTAS', iN ? `${fmt(iN.valor)}%` : 'sem altura')}${anelL(iD, 'DINÂMICA', iD ? `${fmt(iD.valor, 1)} dB` : '')}</div>
+		<span class="tl">BOLSO POR SEMICOLCHEIA · ms${r.confiavel ? '' : ' · centrado na média (sem latência)'}</span>
+		<div class="bolso">${colunas}</div>
+		<p class="peq">Traço = média; barra cinza = espalhamento; faixa dourada = ±${lim} ms. ${r.confiavel ? 'Abaixo do centro = atrasado.' : ''}${temposTxt ? ` Por tempo do compasso: ${temposTxt} ms.` : ''}</p>
+		${linhas.length ? `<div class="linhas-l">${linhas.join('')}</div>` : ''}
+		${comp}
+		<p class="peq">Bolso, swing, duração e ataque são informativos: ainda não entram na nota até serem validados com o seu baixo.</p>
+	</section>`;
 }
 
 // ---------- Raio-X ----------

@@ -61,3 +61,6 @@ Cada linha: data, o que aconteceu, a regra que ficou.
   cima da tela de resultado. Regra: todo setTimeout de rodada confere se a rodada ainda está ativa.
 - 2026-12-13: classe nova `.medidor` no cockpit herdou o gradiente do medidor antigo do take. Regra:
   antes de criar classe CSS, procurar o nome em `app.css` (as do Radix 2 ficam no fim do arquivo).
+- 2026-12-13: `document.startViewTransition` na primeira tela deixou o app em branco numa aba que
+  ainda não tinha desenhado quadro (o callback nunca rodou). Regra: transição só da segunda tela em
+  diante, e sempre com `setTimeout` de segurança que pinta se o callback não vier.

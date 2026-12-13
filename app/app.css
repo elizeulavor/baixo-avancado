@@ -766,3 +766,42 @@ svg.partitura { display: block; font-family: var(--corpo); }
 	.pulso .pico, .curva .linha { animation: none; stroke-dashoffset: 0; }
 	.entra { animation: none; }
 }
+
+/* =================== Radix 2 · telemetria do take (fase 2) =================== */
+.telemetria { position: fixed; inset: 0; z-index: 35; background: var(--preto); animation: vt-entra var(--t-troca) var(--mola) both; }
+.telemetria canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tm-topo { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; }
+.tm-num { position: absolute; right: 16px; bottom: calc(18% + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; line-height: 0.9; }
+.tm-num b { font-family: var(--titulo); font-weight: 700; font-size: 84px; letter-spacing: -0.05em; color: var(--suave); font-variant-numeric: tabular-nums; }
+.tm-num b.ok { color: var(--ouro); text-shadow: 0 0 24px rgba(245, 184, 74, 0.35); }
+.tm-num b.fora { color: var(--fogo); }
+.tm-num small { font-family: var(--mono); color: var(--suave); font-size: 13px; margin: 2px 0 6px; }
+.tm-lado { position: absolute; left: 16px; top: 12%; bottom: 30%; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.tm-lado .adiantado { color: var(--trilhaB); }
+.tm-lado .atrasado { color: var(--fogo); }
+.tm-parar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); font-family: var(--mono); letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; padding: 10px 20px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--linha2); color: var(--suave); }
+
+/* laudo do groove (pós-take) */
+.laudo { margin: 18px 0; padding: 16px; border-radius: 20px; background: var(--preto); border: 1px solid rgba(245, 184, 74, 0.16); }
+.laudo .aneis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 8px 0 14px; }
+.laudo .aneis > div { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.laudo .aneis .anel-l { position: relative; width: 76px; height: 76px; }
+.laudo .aneis .anel-l svg { transform: rotate(-90deg); }
+.laudo .aneis .anel-l b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--titulo); font-size: 18px; }
+.laudo .aneis .anel-l .progresso-anel { transition: stroke-dashoffset var(--t-premio) var(--mola); }
+.bolso { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 4px; }
+.bolso > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bolso .coluna { position: relative; width: 100%; height: 86px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); overflow: hidden; }
+.bolso .coluna::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(245, 184, 74, 0.5); }
+.bolso .coluna .faixa-b { position: absolute; left: 0; right: 0; background: rgba(245, 184, 74, 0.1); }
+.bolso .coluna .disp { position: absolute; left: 30%; right: 30%; border-radius: 4px; background: rgba(255, 255, 255, 0.12); }
+.bolso .coluna .med { position: absolute; left: 18%; right: 18%; height: 3px; margin-top: -1px; border-radius: 2px; background: var(--ouro); }
+.bolso .coluna .med.fogo { background: var(--fogo); }
+.bolso .coluna .med.violeta { background: var(--trilhaB); }
+.bolso b { font-family: var(--titulo); font-size: 15px; }
+.laudo .linhas-l { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linha); }
+.laudo .linhas-l b { display: block; font-family: var(--titulo); font-size: 20px; }
+.laudo .linhas-l small { color: var(--suave); font-size: 12px; }
+.laudo .comparado { margin-top: 12px; font-size: 14px; }
+body.em-take { overflow: hidden; }
+body.em-take nav { display: none; }

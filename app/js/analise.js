@@ -347,7 +347,7 @@ export function avaliar(sinal, sr, esperado, op) {
 			if (nivelEm(t) < pico * 0.1) { fim = t; break; } // -20 dB
 		}
 		const h = alturaEm(prep, a.t, prox, op.fmin ?? 38);
-		return {t: a.t, nivel: db(pico), midi: h?.midi ?? null, clareza: h?.clareza ?? 0, soa: fim - a.t, ioi: prox - a.t};
+		return {t: a.t, nivel: db(pico), midi: h?.midi ?? null, clareza: h?.clareza ?? 0, soa: fim - a.t, ioi: prox - a.t, subida: ipico - a.t, brilho: centroide(sinal, sr, a.t)};
 	});
 
 	// pontos esperados (sequência escrita ou grade livre)
@@ -405,7 +405,7 @@ export function avaliar(sinal, sr, esperado, op) {
 	const nomesPos = {0: 'tempo', 3: '"e" (2ª semi)', 4: '2ª tercina', 6: '"&"', 8: '3ª tercina', 9: '"a" (4ª semi)'};
 	tempo.porPosicao = Object.entries(porPos)
 		.filter(([, v]) => v.length >= 3)
-		.map(([k, v]) => ({pos: nomesPos[k] ?? `${k}/12`, media: media(v), n: v.length}));
+		.map(([k, v]) => ({pos: nomesPos[k] ?? `${k}/12`, chave: Number(k), media: media(v), dp: dp(v), n: v.length}));
 	let pior = null;
 	for (const c of ok) if (!pior || Math.abs(c.erro) > Math.abs(pior.erro)) pior = c;
 	if (pior) tempo.pior = {erro: pior.erro, onde: ondeNoCompasso(pior.esperado.t, op)};
@@ -513,8 +513,91 @@ export function avaliar(sinal, sr, esperado, op) {
 	const fantasmasSumidos = casados.filter((c) => !c.tocado && c.esperado.fantasma).length;
 	// nota a nota, para o Raio-X (constelação, replay, mão direita): t esperado (s), erro (ms), nível (dB)
 	const notasTake = casados.map((c) => ({t: c.esperado.t, erro: c.tocado ? c.erro : null, nivel: c.tocado?.nivel ?? null, certa: c.certa ?? null, fantasma: !!c.esperado.fantasma, acento: !!c.esperado.acento}));
-	const res = {inicio: op.inicio, notasTake, tempo, notas: notasRes, dinamica: din, som, contagem: {esperadas: alvos.filter((a) => !a.livre && !a.fantasma).length, tocadas: notas.length, casadas: ok.length, faltando, extras, fantasmasSumidos}};
+	const groove = analisarGroove(ok, op);
+	const res = {inicio: op.inicio, notasTake, tempo, notas: notasRes, dinamica: din, som, groove, contagem: {esperadas: alvos.filter((a) => !a.livre && !a.fantasma).length, tocadas: notas.length, casadas: ok.length, faltando, extras, fantasmasSumidos}};
 	return julgar(res, op.criterios ?? {}, op);
+}
+
+// Brilho do ataque: centroide espectral dos primeiros ~40 ms da nota (Hz). Mão direita regular =
+// ataques com o mesmo brilho; dedo que muda de lugar ou de força muda o centroide.
+function centroide(x, sr, t) {
+	const N = sr > 30000 ? 2048 : 1024;
+	const i0 = Math.round(t * sr);
+	if (i0 < 0 || i0 + N > x.length) return null;
+	const re = new Float32Array(N), im = new Float32Array(N);
+	for (let i = 0; i < N; i++) re[i] = x[i0 + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+	fft(re, im);
+	let num = 0, den = 0;
+	const kMax = Math.min(N / 2, Math.floor((5000 * N) / sr)); // até 5 kHz: acima disso é clique e ar
+	for (let k = 1; k < kMax; k++) {
+		const m = Math.hypot(re[k], im[k]);
+		num += m * ((k * sr) / N);
+		den += m;
+	}
+	return den > 1e-9 ? num / den : null;
+}
+
+// ---------- groove (camada 1 do professor) ----------
+// Só informação: não entra na nota do take até ser validado com baixo real (docs/RADIX-2.md).
+// bolso: média e espalhamento por semicolcheia (1, e, &, a) e por tempo do compasso;
+// swing: razão real entre a colcheia longa e a curta (50% = reto, 67% = tercina);
+// duração: quanto cada nota soa contra o escrito (corta cedo ou deixa soar na pausa);
+// fantasmas sem querer: notas cheias que saíram 15 dB abaixo do resto;
+// ataque: espalhamento do tempo de subida e do brilho (centroide) entre notas iguais.
+function analisarGroove(ok, op) {
+	const bt = 60 / op.bpm;
+	const tempos = op.tempos ?? 4;
+	const g = {};
+	// grade de semicolcheias (o swing escrito desloca o contratempo menos de meia semicolcheia)
+	const SEMI = {0: '1', 1: 'e', 2: '&', 3: 'a'};
+	const q16 = (c) => {
+		const x = (c.esperado.t / bt) * 4;
+		return Math.abs(x - Math.round(x)) < 0.3 ? Math.round(x) : null; // tercinas ficam de fora
+	};
+	const porSemi = {}, porTempo = {};
+	for (const c of ok) {
+		const q = q16(c);
+		if (q == null) continue;
+		(porSemi[q % 4] ??= []).push(c.erro);
+		if (q % 4 === 0) (porTempo[(q / 4) % Math.round(tempos)] ??= []).push(c.erro);
+	}
+	g.semis = Object.entries(SEMI).map(([k, nome]) => {
+		const v = porSemi[k] ?? [];
+		return {nome, n: v.length, media: v.length ? media(v) : null, dp: v.length > 1 ? dp(v) : null};
+	});
+	g.tempos = Object.entries(porTempo).filter(([, v]) => v.length >= 2).map(([k, v]) => ({tempo: Number(k) + 1, n: v.length, media: media(v), dp: dp(v)})).sort((a, b) => a.tempo - b.tempo);
+	// swing: pares (cabeça, contratempo, próxima cabeça) tocados, em colcheia e em semicolcheia
+	const tocado = new Map(ok.filter((c) => q16(c) != null).map((c) => [q16(c), c.esperado.t + c.erro / 1000]));
+	const razoes = (passo) => {
+		const out = [];
+		for (const [q, t0] of tocado) {
+			if (q % (2 * passo)) continue;
+			const t1 = tocado.get(q + passo), t2 = tocado.get(q + 2 * passo);
+			if (t1 == null || t2 == null || t2 <= t0) continue;
+			out.push((100 * (t1 - t0)) / (t2 - t0));
+		}
+		return out;
+	};
+	const r8 = razoes(2), r16 = razoes(1);
+	const [nivelSw, rs] = r16.length > r8.length ? ['semicolcheia', r16] : ['colcheia', r8];
+	if (rs.length >= 4) g.swing = {nivel: nivelSw, media: media(rs), dp: dp(rs), n: rs.length};
+	// duração contra o escrito (notas de colcheia ou mais, com espaço depois)
+	const comD = ok.filter((c) => (c.esperado.d ?? 0) >= bt * 0.45 && c.tocado.ioi > 0.08 && !c.esperado.fantasma);
+	if (comD.length >= 4) {
+		const r = comD.map((c) => Math.min(1.6, c.tocado.soa / c.esperado.d));
+		const cedo = comD.filter((c) => c.tocado.soa < c.esperado.d * 0.6 && c.tocado.soa < c.tocado.ioi * 0.8).length;
+		const demais = comD.filter((c) => c.esperado.d < c.tocado.ioi * 0.75 && c.tocado.soa > c.tocado.ioi * 0.9).length;
+		g.duracao = {razao: 100 * mediana(r), cedo: (100 * cedo) / comD.length, demais: (100 * demais) / comD.length, n: comD.length};
+	}
+	const cheias = ok.filter((c) => !c.esperado.fantasma && !c.esperado.acento);
+	if (cheias.length >= 6) {
+		const md = mediana(cheias.map((c) => c.tocado.nivel));
+		g.fantasmasSemQuerer = cheias.filter((c) => c.tocado.nivel < md - 15).length;
+		const sub = cheias.map((c) => c.tocado.subida * 1000);
+		const br = cheias.map((c) => c.tocado.brilho).filter((v) => v != null);
+		g.ataque = {subida: media(sub), subidaDp: dp(sub), brilho: br.length ? media(br) : null, brilhoVar: br.length > 2 ? (100 * dp(br)) / media(br) : null, n: cheias.length};
+	}
+	return g;
 }
 
 function ondeNoCompasso(t, op) {

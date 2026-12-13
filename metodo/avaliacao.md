@@ -25,6 +25,25 @@
 | Pausas limpas | quanto o som dentro de uma pausa escrita fica abaixo da média das notas |
 | Clareza | quão periódica é a nota (100% = altura limpa; abafada, trastejando ou ruidosa cai) |
 
+## Camada de groove (Radix 2, informativa)
+
+Calculada em `analisarGroove` (`analise.js`), mostrada no laudo do take e guardada em `met` (`gb`, `gw`,
+`du`, `at`) para o `/revisar`. **Não entra na nota** até ser validada com takes reais do aluno.
+
+- **Bolso por semicolcheia** (`gb`): média e desvio do erro em 1, e, &, a (grade de semicolcheia; o swing
+  escrito desloca o contratempo menos de meia semi). Também por tempo do compasso.
+- **Swing** (`gw`): (contratempo − cabeça) / (próxima cabeça − cabeça), em %, no nível com mais pares
+  (colcheia ou semicolcheia). 50% = reto, 67% = tercina.
+- **Duração** (`du`): quanto a nota soa (até cair 20 dB) contra o valor escrito, mediana em %; mais
+  "cortou cedo" e "soou na pausa".
+- **Ataque** (`at`): variação do centroide espectral dos primeiros ~40 ms entre notas iguais (%) e
+  tempo de subida até o pico. Proxy da regularidade da mão direita; o amp e o microfone mudam o valor
+  absoluto, só a comparação no mesmo setup vale.
+- **Fantasmas sem querer:** notas cheias 15 dB abaixo da mediana.
+
+No teste sintético o bolso acha o "e" plantado (+15 ms → 13,9 ms). Swing, duração e ataque não têm
+valor de referência validado ainda.
+
 ## Nota de 0 a 100
 
 Cada critério vale 70 exatamente no limite, 100 no ideal e 0 no dobro do limite. A nota é a média.

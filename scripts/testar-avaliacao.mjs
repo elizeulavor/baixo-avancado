@@ -63,6 +63,11 @@ const sumidas = esperado.filter((e, i) => i !== FALTANDO && !casadas.has(e.t.toF
 linha(res.contagem.faltando === 1, `faltando: ${res.contagem.faltando} (esperado 1)${sumidas.length ? `; não achou: ${sumidas.join(', ')}` : ''}`);
 linha(res.notas.erradas.length === 1, `notas erradas: ${res.notas.erradas.map((x) => `${x.onde} ${x.tocou}≠${x.esperado}`).join(', ') || 'nenhuma'} (esperado 1, ${nomeMidi(eventos[NOTA_ERRADA].midi + 2)})`);
 linha(res.dinamica.acento > 4, `acento ${res.dinamica.acento?.toFixed(1)} dB acima (gravado com +6 dB)`);
+// camada 1 do groove: o bolso por semicolcheia tem de achar o mesmo "e" plantado
+const g = res.groove;
+const ge = g.semis.find((x) => x.nome === 'e'), g1 = g.semis.find((x) => x.nome === '1');
+linha(ge?.media != null && Math.abs(ge.media - g1.media - ERRO_E) < 4, `groove: bolso do "e" ${ge?.media != null ? (ge.media - g1.media).toFixed(1) : '?'} ms vs o 1 (esperado ${ERRO_E})`);
+console.log(`groove: swing ${g.swing ? `${g.swing.media.toFixed(1)}% (${g.swing.nivel}, ±${g.swing.dp.toFixed(1)})` : '–'} · duração ${g.duracao ? `${g.duracao.razao.toFixed(0)}% do escrito` : '–'} · ataque ${g.ataque ? `subida ${g.ataque.subida.toFixed(1)}±${g.ataque.subidaDp.toFixed(1)} ms, brilho ${g.ataque.brilho?.toFixed(0)} Hz ±${g.ataque.brilhoVar?.toFixed(1)}%` : '–'}`);
 linha(res.contagem.extras <= 1, `ataques a mais: ${res.contagem.extras} (no máximo 1; os cliques não podem virar nota)`);
 console.log(`\nnota ${res.nota}, aprovado ${res.aprovado}`);
 for (const i of res.itens) console.log(`  ${i.ok ? '✓' : '✗'} ${i.nome}: ${i.valor.toFixed(1)} ${i.unidade} (limite ${i.limite})`);

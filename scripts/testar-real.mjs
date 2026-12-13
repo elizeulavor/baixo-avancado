@@ -81,6 +81,10 @@ const res = avaliar(sinal, sr, esperado, {inicio, duracao: total * bt, modo: 'se
 const e = res.tempo.porPosicao.find((p) => p.pos.startsWith('"e"')), t0 = res.tempo.porPosicao.find((p) => p.pos === 'tempo');
 console.log(`esperadas ${res.contagem.esperadas}, casadas ${res.contagem.casadas}, faltando ${res.contagem.faltando} (1 plantada), extras ${res.contagem.extras}`);
 console.log(`tempo: desvio ${res.tempo.desvio.toFixed(1)} ms, média ${res.tempo.media.toFixed(1)} ms; "e" ${e && t0 ? (e.media - t0.media).toFixed(1) : '?'} ms (plantado +${ATRASO_E})`);
+{
+	const g = res.groove;
+	console.log(`groove: ${g.semis.filter((x) => x.n).map((x) => `${x.nome} ${x.media.toFixed(1)}`).join(' · ')} ms · swing ${g.swing ? `${g.swing.media.toFixed(1)}%` : '–'} · duração ${g.duracao ? `${g.duracao.razao.toFixed(0)}%` : '–'} · ataque ${g.ataque ? `${g.ataque.subida.toFixed(1)}±${g.ataque.subidaDp.toFixed(1)} ms, brilho ±${g.ataque.brilhoVar?.toFixed(1)}%` : '–'}`);
+}
 console.log(`notas: ${res.notas?.acerto?.toFixed(0)}% de ${res.notas?.avaliadas}; erradas: ${res.notas?.erradas.map((x) => `${x.onde} ${x.tocou}≠${x.esperado}`).join(', ')} (plantada: ${nomeMidi(eventos[ERRADA].midi + 2)})`);
 console.log(`fantasma ${res.dinamica.fantasma?.toFixed(1)} dB abaixo; nota ${res.nota}, aprovado ${res.aprovado}`);
 if (args.includes('--ataques')) console.log(brutos.map((a) => ((a.t - inicio) / bt * 4).toFixed(2)).join(' '));

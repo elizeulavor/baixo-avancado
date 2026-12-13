@@ -218,6 +218,11 @@ export function metricas(res) {
 		si: um(res.som?.silencio),
 		ar: um(res.som?.articulacao),
 		rep: (res.itens ?? []).filter((i) => !i.ok && !i.info).map((i) => i.nome),
+		// camada 1 do groove (informativa): bolso por semicolcheia [nome, média, dp], swing %, duração % do escrito, variação do brilho do ataque %
+		gb: (res.groove?.semis ?? []).filter((x) => x.n >= 2).map((x) => [x.nome, um(x.media), um(x.dp)]),
+		gw: um(res.groove?.swing?.media),
+		du: um(res.groove?.duracao?.razao),
+		at: um(res.groove?.ataque?.brilhoVar),
 	};
 }
 
