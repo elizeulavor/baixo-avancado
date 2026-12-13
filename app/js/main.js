@@ -17,6 +17,7 @@ import * as P from './professor.js';
 import * as H from './habito.js';
 import * as Tm from './telemetria.js';
 import * as C from './curso.js';
+import * as V from './video.js';
 import {fraseDoDia} from './frases.js';
 import {parseProgressao, parseLinha, conjuntoEscala, freqMidi, nomeMidi, nomePc, CORDAS, AFINACOES, gerarWalking, NOMES, ESCALAS} from './musica.js';
 
@@ -845,7 +846,7 @@ function telaDrill(id, q) {
 		<button id="lento">▶ 70%</button>
 	</div>
 	<div id="rx-vivo-caixa"></div>
-	<div class="botoes linha-treino"><button id="treinar">🔁 Treinar sem gravar</button><label class="mini-chave"><input type="checkbox" id="tr-modelo"> baixo do modelo junto</label><label class="mini-chave"><input type="checkbox" id="tele" ${usaTelemetria(d) ? 'checked' : ''}> gravar em telemetria (tela cheia)</label></div>
+	<div class="botoes linha-treino"><button id="treinar">🔁 Treinar sem gravar</button><label class="mini-chave"><input type="checkbox" id="tr-modelo"> baixo do modelo junto</label><label class="mini-chave"><input type="checkbox" id="tele" ${usaTelemetria(d) ? 'checked' : ''}> gravar em telemetria (tela cheia)</label>${V.suportado() ? `<label class="mini-chave"><input type="checkbox" id="cam" ${E.estado.config.video ? 'checked' : ''}> vídeo junto (câmera frontal)</label>` : ''}</div>
 	<div class="nivel-mic"><div id="nivel"></div></div>
 	<p class="status-take" id="status">Treinar: o clique em loop, no BPM escolhido, sem avaliar. Gravar: contagem, take e nota.</p>
 	<div id="resultado"></div>
@@ -936,6 +937,10 @@ function telaDrill(id, q) {
 		E.estado.config.telemetria = e.target.checked;
 		E.salvar();
 	};
+	$$('#cam').forEach((c) => (c.onchange = (e) => {
+		E.estado.config.video = e.target.checked;
+		E.salvar();
+	}));
 	$('#modelo').onclick = () => tocarModelo(1);
 	$('#lento').onclick = () => tocarModelo(0.7);
 	$('#gravar').onclick = async () => {
@@ -1089,7 +1094,23 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	parar.push(pararMedidor);
 	const voltas = d.voltas ?? 1;
 	const total = eventos.at(-1).t + eventos.at(-1).d;
+	// vídeo junto: câmera aberta antes do áudio começar, gravada no mesmo relógio
+	let cam = null, vrec = null, previa = null;
+	if (E.estado.config.video && V.suportado()) {
+		try {
+			cam = await V.abrirCamera();
+			parar.push(() => V.fecharCamera(cam));
+			previa = document.createElement('video');
+			Object.assign(previa, {muted: true, playsInline: true, autoplay: true, srcObject: cam, className: 'cam-previa'});
+			document.body.appendChild(previa);
+			parar.push(() => previa?.remove());
+		} catch (e) {
+			cam = null;
+			toast('📷', 'Câmera indisponível', 'O take segue só com áudio.');
+		}
+	}
 	const rec = A.gravar(stream);
+	if (cam) vrec = V.gravarVideo(cam, A.agora);
 	await espera(150);
 	const ag = agendarCliques(d, bpm, tempos, total * voltas);
 	mostrarContagem(ag.contagem);
@@ -1114,6 +1135,9 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	clearInterval(tick);
 	pararVivo();
 	const take = await rec.parar();
+	const vid = vrec ? await vrec.parar() : null;
+	V.fecharCamera(cam);
+	previa?.remove();
 	A.fecharMicrofone(stream);
 	pararMedidor();
 	if (cancelado || !take) return;
@@ -1127,9 +1151,16 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	const refinada = refinarLatencia(take.dados, take.sr, take.inicioCtx, ag.cliques, palpite);
 	const lat = refinada ?? palpite;
 	const confiavel = refinada != null || E.latencia() != null;
-	const res = analisarTake(d, eventos, tempos, bpm, take, ag, lat, confiavel);
+	const args = argsTake(d, eventos, tempos, bpm, take, ag, lat, confiavel);
+	const res = avaliar(take.dados, take.sr, args.esperado, args.opcoes);
 	const takeId = `${Date.now()}`;
-	E.guardarTake({id: takeId, drill: d.id, bpm, sr: take.sr, dados: take.dados, data: E.hoje()});
+	const pacote = {formato: 'radix-take', versao: 1, drill: d.id, titulo: d.titulo, bpm, tempos, data: E.hoje(), hora: new Date().toTimeString().slice(0, 5), sr: take.sr, lat, latRefinada: refinada != null, confiavel, esperado: args.esperado, opcoes: args.opcoes,
+		resumo: {nota: res.nota, aprovado: res.aprovado, dv: res.tempo.desvio, md: res.tempo.media, ac: res.notas?.acerto ?? null, dn: res.dinamica?.desvio ?? null}, met: E.metricas(res)};
+	E.guardarTake({id: takeId, drill: d.id, bpm, sr: take.sr, dados: take.dados, data: E.hoje(), pacote});
+	if (vid) {
+		pacote.video = {mime: vid.mime, offset: vid.inicioCtx != null ? vid.inicioCtx - take.inicioCtx : 0};
+		await E.guardarVideo({id: takeId, blob: vid.blob, ...pacote.video});
+	}
 	const bpmAntes = E.progresso(d).bpm;
 	const msg = E.registrarTake(d, bpm, res);
 	const marcos = await E.marcarTake(d, take, {data: E.hoje(), bpm, nota: res.nota, aprovado: res.aprovado, dv: res.tempo.desvio, md: res.tempo.media, ac: res.notas?.acerto ?? null, inicio: res.inicio, conf: confiavel, tempos, lim: res.itens.find((i) => i.nome === 'Regularidade do tempo')?.limite ?? 14, notas: R.compactar(res.notasTake)});
@@ -1146,7 +1177,7 @@ async function gravarTake(d, eventos, tempos, bpm, cursor, ctxTela) {
 	}
 	const fala = P.aposTake(d, res, {bpm, eventos: ev});
 	if (msgProva) fala.txt = `${msgProva} ${fala.txt}`;
-	ultimoResultado = {id: d.id, res, msg: msgProva ?? msg, takeId, eventos: ev, agora: true, lat, refinada, confiavel, bpmAntes, fala, bpm, tempos, marcos, semanaNova};
+	ultimoResultado = {id: d.id, res, msg: msgProva ?? msg, takeId, eventos: ev, agora: true, lat, refinada, confiavel, bpmAntes, fala, bpm, tempos, marcos, semanaNova, video: !!vid};
 	ir();
 	comemorar(ev, res.aprovado);
 }
@@ -1221,6 +1252,11 @@ function constelacaoAoVivo(d, eventos, tempos, bpm, rec, ag, stream) {
 }
 
 function analisarTake(d, eventos, tempos, bpm, take, ag, lat, confiavel) {
+	const a = argsTake(d, eventos, tempos, bpm, take, ag, lat, confiavel);
+	return avaliar(take.dados, take.sr, a.esperado, a.opcoes);
+}
+// esperado e opções da avaliação de um take: os mesmos que vão no pacote para o estúdio no PC
+function argsTake(d, eventos, tempos, bpm, take, ag, lat, confiavel) {
 	const s = 60 / bpm;
 	const voltas = d.voltas ?? 1;
 	const total = eventos.at(-1).t + eventos.at(-1).d;
@@ -1230,7 +1266,7 @@ function analisarTake(d, eventos, tempos, bpm, take, ag, lat, confiavel) {
 	const midis = eventos.filter((e) => !e.pausa).map((e) => e.midi);
 	const minMidi = Math.min(...midis, 40);
 	const modo = d.modo ?? 'sequencia';
-	return avaliar(take.dados, take.sr, esperado, {
+	return {esperado, opcoes: {
 		inicio: ag.inicio - take.inicioCtx + lat,
 		duracao: total * voltas * s,
 		modo: d.gradeLivre ? 'alvos' : modo,
@@ -1243,7 +1279,7 @@ function analisarTake(d, eventos, tempos, bpm, take, ag, lat, confiavel) {
 		dinamica: d.dinamica,
 		latenciaConfiavel: confiavel,
 		fmin: Math.max(28, freqMidi(minMidi - 3)),
-	});
+	}};
 }
 
 function mostrarResultado(r, d, {sessao, modProva}) {
@@ -1293,8 +1329,11 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 		<div><span>Clareza</span><b>${fmt(res.som.clareza)}%</b></div>
 	</div>
 	<p class="peq">${r.refinada != null ? `Clique achado na gravação (latência ${(r.lat * 1000).toFixed(0)} ms).` : r.confiavel ? `Latência calibrada: ${(r.lat * 1000).toFixed(0)} ms.` : 'Sem calibração: pressa/atraso não avaliados.'}</p>
-	<div class="botoes"><button id="ouvir">▶ Ouvir meu take</button></div>
+	<div class="botoes"><button id="ouvir">▶ Ouvir meu take</button><button id="pacote">↗ Pacote do take</button></div>
+	<section id="rev-video"></section>
 	</div>`;
+	$('#pacote').onclick = () => enviarPacote(takeId);
+	if (r.video) revisaoVideo(r, d, crit);
 	const ouvir = async () => {
 		const t = await E.lerTake(takeId);
 		if (!t) return;
@@ -1311,6 +1350,88 @@ function mostrarResultado(r, d, {sessao, modProva}) {
 	if (r.fala && r.agora && !P.escrito()) setTimeout(() => P.dizer(r.fala.txt, r.fala.tom), 700);
 	animar(el);
 	setTimeout(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}), 150);
+}
+
+// ---------- Vídeo do take e pacote (Radix 2, fase 4) ----------
+// Os piores momentos do take, com compasso e tempo, para pular direto a eles no vídeo.
+function pioresMomentos(r, lim, n = 8) {
+	const s = 60 / r.bpm;
+	const tempos = r.tempos ?? 4;
+	const lista = r.res.notasTake.map((x, i) => {
+		const peso = x.erro == null ? 3 : x.certa === false ? 2.5 : Math.abs(x.erro) / lim;
+		return {...x, i, peso};
+	}).filter((x) => (x.erro == null && !x.fantasma) || x.certa === false || Math.abs(x.erro ?? 0) > lim);
+	// os mais graves primeiro, mas espalhados pelo take (no mínimo 1 tempo entre dois marcados)
+	const escolhidos = [];
+	for (const x of lista.sort((a, b) => b.peso - a.peso || a.t - b.t)) {
+		if (escolhidos.length >= n) break;
+		if (escolhidos.every((y) => Math.abs(y.t - x.t) >= s * 0.99)) escolhidos.push(x);
+	}
+	return escolhidos.sort((a, b) => a.t - b.t).map((x) => {
+		const bt = x.t / s;
+		const c = Math.floor(bt / tempos + 1e-6) + 1;
+		const tp = bt - (c - 1) * tempos;
+		const sub = ['', 'e', '&', 'a'][Math.round((tp % 1) * 4) % 4];
+		return {...x, c, rot: `c.${c} t.${Math.floor(tp + 1e-6) + 1}${sub ? ` ${sub}` : ''}`, o: x.erro == null ? 'faltou' : x.certa === false ? 'nota errada' : `${x.erro > 0 ? '+' : ''}${Math.round(x.erro)} ms`};
+	});
+}
+async function revisaoVideo(r, d, lim) {
+	const v = await E.lerVideo(r.takeId);
+	const caixa = $('#rev-video');
+	if (!v || !caixa) return;
+	const url = URL.createObjectURL(v.blob);
+	parar.push(() => URL.revokeObjectURL(url));
+	const pm = pioresMomentos(r, lim);
+	const dur = Math.max(...r.res.notasTake.map((x) => x.t)) + 0.6;
+	caixa.innerHTML = `<span class="tl">VÍDEO DO TAKE · ERROS MARCADOS</span>
+		<video id="vt" src="${url}" playsinline controls preload="metadata"></video>
+		<div class="linha-erros" id="le">${pm.map((x, k) => `<button style="left:${((x.t / dur) * 100).toFixed(1)}%" class="${x.erro == null || x.certa === false ? 'grave' : x.erro > 0 ? 'atras' : 'frente'}" data-k="${k}" title="${x.rot}"></button>`).join('')}<i id="le-cursor"></i></div>
+		<div class="chips-erro">${pm.map((x, k) => `<button data-k="${k}"><b>${x.rot}</b> ${x.o}</button>`).join('') || '<span class="peq">Nenhum momento fora do limite.</span>'}</div>
+		<p class="peq">Toque num erro para ver 1 s antes dele. O vídeo e o áudio são alinhados pelo relógio do app (erro típico de 10 a 40 ms): serve para ver mão e postura, não para medir milissegundos.</p>`;
+	const vt = $('#vt');
+	// vídeo do MediaRecorder vem sem duração no cabeçalho: um salto ao fim faz o navegador medi-la
+	vt.onloadedmetadata = () => {
+		if (vt.duration !== Infinity) return;
+		vt.currentTime = 1e7;
+		vt.addEventListener('durationchange', () => (vt.currentTime = 0), {once: true});
+	};
+	const tVideo = (tTake) => Math.max(0, r.res.inicio + tTake - (v.offset ?? 0));
+	$$('[data-k]', caixa).forEach((b) => (b.onclick = () => {
+		vt.currentTime = tVideo(pm[Number(b.dataset.k)].t - 1);
+		vt.play();
+	}));
+	vt.ontimeupdate = () => {
+		const k = (vt.currentTime + (v.offset ?? 0) - r.res.inicio) / dur;
+		$('#le-cursor').style.left = `${Math.max(0, Math.min(1, k)) * 100}%`;
+	};
+}
+function wavFloat(dados, sr) {
+	const pcm = Int16Array.from(dados, (x) => Math.max(-1, Math.min(1, x)) * 32767);
+	return wav(pcm, sr);
+}
+async function enviarPacote(takeId) {
+	const t = await E.lerTake(takeId);
+	if (!t?.pacote) return toast('↗', 'Pacote indisponível', 'Este take é de antes do pacote existir.');
+	const v = await E.lerVideo(takeId);
+	const base = `radix-${t.pacote.data}-${(t.pacote.hora ?? '').replace(':', '')}-${t.drill}`;
+	const arqs = [new File([wavFloat(t.dados, t.sr)], `${base}.wav`, {type: 'audio/wav'}), new File([JSON.stringify(t.pacote)], `${base}.json`, {type: 'application/json'})];
+	if (v) arqs.push(new File([v.blob], `${base}.${V.extensao(v.mime)}`, {type: v.blob.type}));
+	const texto = `Pacote do take: ${t.pacote.titulo} a ${t.bpm} BPM. No PC, solte os arquivos em entrada/ e rode /estudio.`;
+	if (navigator.canShare?.({files: arqs})) {
+		try {
+			await navigator.share({files: arqs, title: 'Pacote do take', text: texto});
+		} catch {}
+		return;
+	}
+	for (const a of arqs) {
+		const u = URL.createObjectURL(a);
+		const el = document.createElement('a');
+		el.href = u;
+		el.download = a.name;
+		el.click();
+		setTimeout(() => URL.revokeObjectURL(u), 5000);
+	}
+	toast('↓', 'Pacote salvo', `${arqs.length} arquivos: solte em entrada/ no PC e rode /estudio.`);
 }
 
 // ---------- Laudo do take (Radix 2, fase 2) ----------

@@ -68,3 +68,11 @@ Cada linha: data, o que aconteceu, a regra que ficou.
   ("Transition was skipped"). Regra: sempre `.catch` em `ready`, `finished` e `updateCallbackDone`.
 - 2026-12-13: os drills dentro de `m.drills` não têm `modulo`; só `E.todosDrills()` e `drillPorId` põem.
   Quem lista drills a partir do módulo tem de anexar `modulo` (como `C.drillsDe`).
+
+## 2026-12-13 · Fase 4 (vídeo e estúdio)
+
+- **Vídeo do MediaRecorder vem sem duração** (`duration = Infinity` no webm do Chrome): a linha de erros e o salto para o momento ficam quebrados até o navegador medir. Correção: no `loadedmetadata`, saltar para o fim (`currentTime = 1e7`) e voltar no `durationchange`.
+- **Os piores momentos não podem ser só os de maior peso**: 8 notas erradas seguidas viram 8 marcas no mesmo compasso. Escolha os piores com distância mínima de 1 tempo (app) ou 0,5 s (estúdio).
+- **Baixo sintético com corte seco no fim da nota cria ataque falso** (o degrau vira fluxo espectral). Nos testes, soltura de 40 ms em curva e harmônicos que decaem: sem isso o teste do estúdio achava 46 ataques em 31 notas.
+- **Espectrograma de baixo:** `showspectrumpic` em 44,1 kHz gasta a resolução até 22 kHz e o grave some. Reamostrar a 2400 Hz antes deixa as notas de 40 a 400 Hz legíveis.
+- **Python novo demais:** MediaPipe e PyTorch não têm pacote para o Python mais recente (3.15). O estúdio procura 3.12, 3.11, 3.10 primeiro.

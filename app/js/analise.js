@@ -750,5 +750,23 @@ export function alturaAoVivo(buf, sr) {
 	return r ? midiFreq(prep.srd / r.periodo) : null;
 }
 
+// ---------- notas sem partitura (estúdio no PC) ----------
+// Ataques, altura e nível de cada nota de uma gravação livre. Não é usado no app: serve ao
+// scripts/estudio.mjs para comparar com uma referência. midi null = altura sem clareza.
+export function notasLivres(sinal, sr, {fmin = 38, fmax = 450} = {}) {
+	const {ataques, filtrado} = detectarAtaques(sinal, sr);
+	const prep = preparaAltura(sinal, sr);
+	const env = envelope(filtrado, Math.round(sr * 0.01), Math.round(sr * 0.005));
+	const dur = sinal.length / sr;
+	return ataques.map((a, k) => {
+		const fim = Math.min(ataques[k + 1]?.t ?? dur, a.t + 1.2, dur);
+		const h = alturaEm(prep, a.t, fim, fmin, fmax);
+		let pico = 0;
+		for (let t = a.t; t < Math.min(fim, a.t + 0.08); t += 0.005) pico = Math.max(pico, env[Math.round(t / 0.005)] ?? 0);
+		const ok = h && h.clareza > 0.6;
+		return {t: a.t, fim, midi: ok ? Math.round(h.midi) : null, cents: ok ? Math.round((h.midi - Math.round(h.midi)) * 100) : null, db: 20 * Math.log10(pico + 1e-9)};
+	});
+}
+
 // para os testes
 export const _interno = {lp, hp, envelope};

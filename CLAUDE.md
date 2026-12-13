@@ -4,7 +4,7 @@ Você é o treinador de baixo do aluno. O curso é um app que roda no celular (`
 pelo microfone e dá nota a cada take: tempo, notas, dinâmica e som. Você cuida do que o app não
 faz sozinho: ler a evolução, ajustar o programa, criar drills novos, transcrever linhas, publicar.
 
-**Antes de mexer no programa ou analisar progresso, leia `metodo/LEIA-PRIMEIRO.md`.** Repertório e harmonia funcional: `metodo/ouvido.md`. Treinador e medições de cada take: `metodo/treinador.md`. Groove (10 jogos de ritmo), professor falado e frase do dia: `metodo/groove.md`. Partitura, olho à frente e Leitura relâmpago: `metodo/leitura.md`. Roteiro do produto: `docs/VISAO.md`.
+**Antes de mexer no programa ou analisar progresso, leia `metodo/LEIA-PRIMEIRO.md`.** Repertório e harmonia funcional: `metodo/ouvido.md`. Treinador e medições de cada take: `metodo/treinador.md`. Groove (10 jogos de ritmo), professor falado e frase do dia: `metodo/groove.md`. Vídeo do take, pacote e estúdio no PC: `metodo/estudio.md`. Partitura, olho à frente e Leitura relâmpago: `metodo/leitura.md`. Roteiro do produto: `docs/VISAO.md`.
 
 ## Papel
 
@@ -33,6 +33,7 @@ opinião, seja crítico. Respostas curtas.
 - `/revisar` lê o backup exportado pelo app (em `entrada/`), diz onde o aluno está travado e ajusta o plano.
 - `/drill <descrição>` cria um drill novo (linha, gerador ou transcrição) e valida.
 - `/publicar` põe o app num endereço HTTPS para instalar no celular.
+- `/estudio` analisa no PC o pacote do take (ou uma gravação) e escreve o laudo de professor (`metodo/estudio.md`).
 
 ## Inegociável
 
@@ -82,6 +83,8 @@ node scripts/validar.mjs             # confere o programa inteiro
 node scripts/testar-avaliacao.mjs    # confere a avaliação com um baixo sintético com erros conhecidos
 node scripts/testar-real.mjs         # o mesmo com gravações reais de baixo e clave (precisa do ffmpeg)
 node scripts/testar-groove.mjs       # os jogos de groove com takes montados de amostras reais (ffmpeg)
+node scripts/estudio.mjs             # estúdio no PC: pacote do take ou gravação em entrada/ -> relatorios/estudio/
+node scripts/testar-estudio.mjs      # confere o estúdio com um pacote sintético de erros conhecidos (ffmpeg)
 node scripts/preparar-sons.mjs       # baixa e prepara os sons reais em app/sons/ (precisa do ffmpeg)
 node scripts/conferir-repertorio.mjs # confere os vídeos oficiais do repertório no YouTube (precisa de internet)
 node scripts/empacotar.mjs           # gera dist/ com nova versão do cache offline

@@ -417,9 +417,10 @@ export function montar(d) {
 const DB = 'baixo-gravacoes';
 function db() {
 	return new Promise((ok, erro) => {
-		const r = indexedDB.open(DB, 2);
+		const r = indexedDB.open(DB, 3);
 		r.onupgradeneeded = () => {
 			const nomes = r.result.objectStoreNames;
+			if (!nomes.contains('videos')) r.result.createObjectStore('videos', {keyPath: 'id'});
 			if (!nomes.contains('takes')) r.result.createObjectStore('takes', {keyPath: 'id'});
 			if (!nomes.contains('pontos')) r.result.createObjectStore('pontos', {keyPath: 'data'});
 		};
@@ -443,6 +444,37 @@ export async function guardarTake(take) {
 		console.warn('gravação não guardada', e);
 	}
 }
+// Vídeo do take (o id é o mesmo do take). Guarda os 3 últimos: vídeo pesa (~2 MB por 10 s).
+export async function guardarVideo(v) {
+	try {
+		const b = await db();
+		const tx = b.transaction('videos', 'readwrite');
+		const st = tx.objectStore('videos');
+		st.put(v);
+		const ks = await new Promise((ok) => {
+			const r = st.getAllKeys();
+			r.onsuccess = () => ok(r.result);
+		});
+		ks.sort();
+		for (const k of ks.slice(0, Math.max(0, ks.length - 3))) st.delete(k);
+		await new Promise((ok) => (tx.oncomplete = tx.onerror = ok));
+	} catch (e) {
+		console.warn('vídeo não guardado', e);
+	}
+}
+export async function lerVideo(id) {
+	try {
+		const b = await db();
+		return await new Promise((ok) => {
+			const r = b.transaction('videos').objectStore('videos').get(id);
+			r.onsuccess = () => ok(r.result ?? null);
+			r.onerror = () => ok(null);
+		});
+	} catch {
+		return null;
+	}
+}
+
 // Takes marcantes de cada drill, guardados para sempre: o primeiro e o melhor (antes e depois).
 // Áudio reduzido a 16 kHz em 16 bits (~0,6 MB por 20 s); com eles vão as notas do Raio-X.
 function reduzir(dados, sr) {
