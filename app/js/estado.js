@@ -21,7 +21,7 @@ function padrao() {
 
 // Versão do formato dos dados. Mudou o formato: suba a versão e escreva a migração em migrar();
 // quem já usa o app abre e continua de onde estava.
-export const VERSAO = 2;
+export const VERSAO = 3;
 function migrar(s) {
 	const v = s.versao ?? 1;
 	if (v < 2) {
@@ -30,6 +30,15 @@ function migrar(s) {
 		s.config.saida ??= s.config.fone ? 'fone' : 'alto';
 		s.config.latencias ??= {};
 		if (s.config.latencia != null && s.config.latencias.alto == null) s.config.latencias.alto = s.config.latencia;
+	}
+	if (v < 3) {
+		// v3: hábito (presença, semanas firmes, energia, frase "se... então", projeto). Quem já usava
+		// entra com o começo marcado na data de criação e sem passar de novo pelo primeiro dia.
+		s.habito ??= {};
+		if (Object.keys(s.drills ?? {}).length) {
+			s.habito.onboarding ??= true;
+			s.habito.inicio ??= s.criado;
+		}
 	}
 	s.versao = VERSAO;
 	return s;
@@ -245,7 +254,7 @@ export function registrarTake(d, bpm, res) {
 // Aquecimento + um drill de cada trilha + revisão espaçada + leitura/ditado + desafio, conforme os minutos.
 export function planoDoDia(data = hoje()) {
 	if (estado.planos[data]) return estado.planos[data];
-	const min = estado.config.minutos;
+	const min = minutosDoDia(data);
 	const itens = [];
 	const todos = todosDrills();
 	const ultimoTreino = (d) => estado.drills[d.id]?.historico?.at(-1)?.data ?? '0000';
@@ -312,6 +321,33 @@ export function planoDoDia(data = hoje()) {
 	for (const d of datas.slice(0, Math.max(0, datas.length - 60))) delete estado.planos[d];
 	salvar();
 	return estado.planos[data];
+}
+// minutos do plano de hoje: 20 na semana de recalibração, +15 com energia alta
+export function minutosDoDia(data = hoje()) {
+	const h = estado.habito ?? {};
+	let m = estado.config.minutos;
+	if (h.reducaoAte && data <= h.reducaoAte) m = Math.min(m, 20);
+	if (h.energia?.[data] === 'alta') m = Math.min(90, m + 15);
+	return m;
+}
+// nivelamento: o plano de 30 min com uma etapa de cada eixo, marcado como o "antes" do aluno
+export function planoNivelamento() {
+	delete estado.planos[hoje()];
+	const cfg = estado.config.minutos;
+	const h = (estado.habito ??= {});
+	const red = h.reducaoAte, en = h.energia?.[hoje()];
+	estado.config.minutos = 30;
+	delete h.reducaoAte;
+	if (en) delete h.energia[hoje()];
+	const p = planoDoDia();
+	estado.config.minutos = cfg;
+	if (red) h.reducaoAte = red;
+	if (en) h.energia[hoje()] = en;
+	p.itens = p.itens.filter((i) => !i.revisao);
+	p.nivelamento = true;
+	(estado.habito ??= {}).nivelamentos = [...(estado.habito.nivelamentos ?? []), hoje()];
+	salvar();
+	return p;
 }
 export function refazerPlano() {
 	delete estado.planos[hoje()];
@@ -473,6 +509,12 @@ export async function lerTake(id) {
 	}
 }
 
+// a frase "se... então" do aluno, por extenso
+export function frasePlano() {
+	const i = estado.habito?.intencao;
+	if (!i) return '';
+	return `Depois de ${i.depois}, ${i.onde ? `${i.onde}, ` : ''}ligo o baixo e abro o Radix. Se ${i.obstaculo || 'estiver exausto'}, faço o plano mínimo de 5 minutos.`;
+}
 // Lembrete diário como evento de calendário (.ics). O celular toca o alarme mesmo com o app fechado.
 export function arquivoLembrete() {
 	const [h, m] = estado.config.lembrete.split(':');
@@ -488,7 +530,7 @@ export function arquivoLembrete() {
 		`DTSTART:${inicio}T${h}${m}00`, `DTEND:${inicio}T${fim}00`,
 		`RRULE:FREQ=WEEKLY;BYDAY=${byday}`,
 		'SUMMARY:Baixo: treino do dia',
-		`DESCRIPTION:${estado.config.minutos} min. Abra o app: ${url}`,
+		`DESCRIPTION:${estado.habito?.intencao ? `${frasePlano().replace(/[,;\\]/g, (c) => '\\' + c)} ` : ''}${estado.config.minutos} min (5 já contam). Abra o app: ${url}`,
 		`URL:${url}`,
 		'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Hora do baixo', 'TRIGGER:PT0M', 'END:VALARM',
 		'END:VEVENT', 'END:VCALENDAR',

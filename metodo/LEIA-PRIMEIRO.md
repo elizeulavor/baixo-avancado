@@ -29,7 +29,15 @@ que está bom: o take passa ou não passa. O BPM só sobe quando passa.
 - **Principal** = drill não dominado do módulo ativo com menor progresso (empate: o mais esquecido).
 - **Revisão** = drill dominado treinado há mais tempo, no BPM meta (revisão espaçada).
 - **Leitura e ditado** mudam todo dia (semente = data). Ninguém decora.
-- Sequência de dias conta quando ≥ 80% do plano foi feito; dias fora da agenda não quebram.
+- **Presença** = 5 min de prática ou qualquer etapa feita (o plano mínimo conta como dia).
+  **Semana firme** = 4 dias com presença; fechou com 3, um treino na segunda ou terça conserta.
+  A tela nunca mostra sequência zerada (quebra exposta derruba a volta). A sequência diária de 80%
+  segue só por baixo, para conquistas e escudos.
+- **Volta sem culpa** (`js/habito.js`): 1 a 2 dias vazios, bônus de 100 XP ao voltar; 3 a 9, plano
+  mínimo; 10 a 59, recalibração e plano de 20 min por 7 dias; 60+, temporada nova com nivelamento.
+- **Dia 0** (`#comeco`): frase "se... então", hora e dias, projeto com data, nivelamento. Começa em
+  20 min; no dia 8, com 4+ dias de presença, o app pergunta se sobe para 30.
+- **Energia do dia:** baixa vira plano mínimo, alta soma 15 min.
 
 ## Critérios padrão (avançado)
 

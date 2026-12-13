@@ -239,11 +239,12 @@ export function aposToque(jogo, {acertos, total, estrelas, novas, extra}) {
 }
 
 // ao começar o treino do dia
+// seq: semanas firmes seguidas
 export function inicioTreino(plano, seq) {
 	const n = plano.itens.filter((i) => i.tipo !== 'escudo').length;
 	return uma('ini', [
-		`Bora. ${n} etapas hoje${seq ? `, e a sequência está em ${seq}` : ''}. Primeiro, aquecer as mãos.`,
+		`Bora. ${n} etapas hoje${seq ? `, e são ${seq} ${seq === 1 ? 'semana firme' : 'semanas firmes'} seguidas` : ''}. Primeiro, aquecer as mãos.`,
 		`${n} etapas. Uma de cada vez, com atenção total no take.`,
-		seq >= 3 ? `Dia ${seq + 1} seguido começando. ${n} etapas.` : `Vamos lá: ${n} etapas, e eu meço cada uma.`,
+		seq >= 2 ? `${seq} semanas firmes. Mais um dia para a conta. ${n} etapas.` : `Vamos lá: ${n} etapas, e eu meço cada uma.`,
 	]);
 }

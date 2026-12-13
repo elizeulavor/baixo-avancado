@@ -14,6 +14,7 @@ import * as G from './groove-ui.js';
 import * as Pm from './progmus.js';
 import * as R from './raiox.js';
 import * as P from './professor.js';
+import * as H from './habito.js';
 import {fraseDoDia} from './frases.js';
 import {parseProgressao, parseLinha, conjuntoEscala, freqMidi, nomeMidi, nomePc, CORDAS, AFINACOES, gerarWalking, NOMES, ESCALAS} from './musica.js';
 
@@ -181,7 +182,7 @@ function comemorar(eventos, aprovado) {
 		else if (e.tipo === 'desafio') setTimeout(() => toast('☀', 'Desafio do dia feito', `Sequência de desafios: ${e.seq} ${e.seq === 1 ? 'dia' : 'dias'}`), (atraso += 700));
 		else if (e.tipo === 'nivelJogo') setTimeout(() => toast('⬆', `Nível ${e.nivel} no ouvido harmônico`, 'Perguntas mais difíceis a partir da próxima rodada'), (atraso += 700));
 		else if (e.tipo === 'proxMusica') setTimeout(() => toast('🎧', e.nivelNovo ? `Nível ${e.musica.nivel} aberto` : 'Próxima música liberada', `Música da vez: ${e.musica.titulo}`), (atraso += 900));
-		else if (e.tipo === 'dia') setTimeout(() => toast('🔥', 'Treino do dia completo', `Sequência: ${E.sequencia()} dias · +100 XP`), (atraso += 700));
+		else if (e.tipo === 'dia') setTimeout(() => toast('◆', 'Treino do dia completo', `Semana: ${H.semana(H.segunda(E.hoje())).dias}/${H.META_SEMANA} dias · +100 XP`), (atraso += 700));
 	}
 	const nv = eventos.find((e) => e.tipo === 'nivel');
 	const pv = eventos.find((e) => e.tipo === 'prova');
@@ -197,14 +198,30 @@ function comemorar(eventos, aprovado) {
 }
 
 // ---------- roteador ----------
-const rotas = {hoje: telaHoje, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a)};
+const rotas = {hoje: telaHoje, comeco: telaComeco, mapa: telaMapa, modulo: telaModulo, drill: telaDrill, prova: telaProva, desafio: telaDesafio, fim: telaFim, ouvido: telaOuvido, musica: telaMusica, harmonia: telaHarmonia, relatorio: telaRelatorio, ferramentas: telaFerramentas, perfil: telaPerfil, groove: (a, q) => G.telaGroove(a, q), gjogo: (a, q) => G.telaJogoGroove(a, q), progmus: (a) => Pm.tela(a)};
 function ir() {
+	// volta sem culpa: o dia de volta que virou presença ganha o bônus; semana de 3 dias consertada
+	// (antes de pintar, para a tela já mostrar o XP e a semana certos)
+	const b = H.bonusDeRetorno();
+	const ev = b ? J.bonus(b, 'Voltou') : null;
+	const consertou = H.verificarConserto();
+	const pintar = () => irAgora();
+	const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	if (document.startViewTransition && !calmo && document.visibilityState === 'visible') document.startViewTransition(pintar);
+	else pintar();
+	if (ev) setTimeout(() => {
+		toast('↺', 'Voltou', `+${b} XP. O que conta é voltar.`);
+		comemorar(ev, false);
+	}, 600);
+	if (consertou) setTimeout(() => toast('◆', 'Semana consertada', 'A semana passada fechou firme com este treino.'), 900);
+}
+function irAgora() {
 	limpar();
 	const [caminho, q = ''] = (location.hash.slice(1) || 'hoje').split('?');
 	const [nome, arg] = caminho.split('/');
 	const params = new URLSearchParams(q);
 	(rotas[nome] ?? telaHoje)(arg, params);
-	const aba = {drill: 'mapa', modulo: 'mapa', prova: 'mapa', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido'}[nome] ?? nome;
+	const aba = {comeco: 'hoje', drill: 'mapa', modulo: 'mapa', prova: 'mapa', desafio: 'hoje', fim: 'hoje', relatorio: 'hoje', musica: 'ouvido', harmonia: 'ouvido', gjogo: 'groove', progmus: 'ouvido'}[nome] ?? nome;
 	$$('nav a').forEach((a) => a.classList.toggle('ativo', a.getAttribute('href') === `#${aba}`));
 	window.scrollTo(0, 0);
 }
@@ -225,8 +242,16 @@ setInterval(() => {
 
 // ---------- treino guiado ----------
 const chave = E.chaveItem;
+// plano mínimo: só a etapa principal (o drill de onde parou); feita, o dia já conta
+function planoMinimoItem(p) {
+	return p.itens.find((i) => i.papel?.startsWith('Principal')) ?? p.itens.find((i) => i.tipo === 'drill') ?? p.itens[0];
+}
 function proximoItem() {
 	const p = E.planoDoDia();
+	if (p.modo === 'minimo') {
+		const i = planoMinimoItem(p);
+		return i && !p.feitos[chave(i)] ? i : undefined;
+	}
 	return p.itens.find((i) => i.tipo !== 'escudo' && !p.feitos[chave(i)]);
 }
 function linkItem(i, sessao = true) {
@@ -252,74 +277,239 @@ function xpPrevisto(i) {
 	return d ? Math.round(40 * (1 + E.fracao(d))) : 40;
 }
 
-// ---------- Hoje ----------
+// ---------- Hoje: o cockpit ----------
+// O pulso dos 7 dias desenhado como o sismógrafo do logo, o número real da semana (ms de desvio),
+// três medidores, a volta sem culpa, a energia do dia e o plano mínimo de 5 minutos.
+const ESTILO_EIXO = {
+	tempo: {rot: 'TEMPO', un: 'ms', meta: 12, ok: (v) => v <= 12, frac: (v) => 1 - (Math.min(30, Math.max(4, v)) - 4) / 26},
+	notas: {rot: 'NOTAS', un: '%', meta: 95, ok: (v) => v >= 95, frac: (v) => Math.max(0, (v - 50) / 50)},
+	dinamica: {rot: 'DINÂMICA', un: 'dB', meta: 4, ok: (v) => v <= 4, frac: (v) => 1 - Math.min(10, v) / 10},
+};
+function svgPulso(dias) {
+	const W = 336, Hh = 64, base = 38, w = W / 7;
+	const pts = (i, a) => {
+		const x = i * w;
+		return `M${x + w * 0.3},${base} L${x + w * 0.42},${base + a * 0.32} L${x + w * 0.56},${base - a} L${x + w * 0.66},${base + a * 0.28} L${x + w * 0.76},${base - a * 0.14} L${x + w * 0.86},${base + a * 0.06} L${x + w * 0.94},${base}`;
+	};
+	const picos = dias.map((d, i) => (d.presente ? `<path class="pico ${d.hoje ? 'hoje' : ''}" pathLength="1" style="animation-delay:${0.1 + i * 0.07}s" d="${pts(i, 8 + Math.min(60, Math.max(5, d.min)) / 60 * 22)}"/>` : '')).join('');
+	const rot = dias.map((d, i) => `<text x="${i * w + w * 0.6}" y="${Hh - 2}" class="${d.hoje ? 'hoje' : ''}">${'DSTQQSS'[new Date(`${d.k}T12:00`).getDay()]}</text>`).join('');
+	return `<svg class="pulso" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><path class="base" d="M0,${base} H${W}"/>${picos}${rot}</svg>`;
+}
+function svgCurva(v) {
+	const W = 120, Hh = 34;
+	const ok = v.filter((x) => x != null);
+	if (ok.length < 2) return `<svg class="curva" viewBox="0 0 ${W} ${Hh}"><path class="base" d="M0,${Hh - 4} H${W}"/></svg>`;
+	const lo = Math.min(...ok, 6), hi = Math.max(...ok, 20);
+	const y = (x) => 4 + (x - lo) / (hi - lo) * (Hh - 8); // menos ms = mais alto (y pequeno)
+	let d = '', pen = false;
+	v.forEach((x, i) => {
+		if (x == null) return (pen = false);
+		d += `${pen ? 'L' : 'M'}${Math.round(i * (W / (v.length - 1)))},${Math.round(y(x))}`;
+		pen = true;
+	});
+	const meta = Math.round(y(12));
+	return `<svg class="curva" viewBox="0 0 ${W} ${Hh}"><path class="meta" d="M0,${meta} H${W}"/><path class="linha" pathLength="1" d="${d}"/></svg>`;
+}
+function medidor(k, v) {
+	const e = ESTILO_EIXO[k];
+	const tem = v != null;
+	return `<div class="eixo ${tem ? (e.ok(v) ? 'ok' : 'fora') : 'vazio'}"><span class="tl">${e.rot}</span><b class="num">${tem ? fmt(v, k === 'notas' ? 0 : 1) : '–'}<small>${e.un}</small></b>
+		<i><em style="width:${tem ? Math.round(Math.max(0.03, e.frac(v)) * 100) : 0}%"></em><u style="left:${Math.round(e.frac(e.meta) * 100)}%"></u></i></div>`;
+}
 function telaHoje() {
+	const h = H.habito();
+	if (!h.onboarding && !Object.keys(E.estado.drills).length) return (location.hash = '#comeco');
+	const retorno = H.anotarRetorno();
 	const plano = E.planoDoDia();
 	const f = E.feitoNoPlano(plano);
-	const seq = E.sequencia();
-	const j = J.estadoJogo();
 	const nv = J.nivel();
 	const min = Math.round(E.estado.sessoes[E.hoje()] ?? 0);
-	const hora = new Date().getHours();
-	const oi = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
 	const prox = proximoItem();
-	// dias desde o último dia com prática (a frase muda de registro na volta de uma pausa)
-	const ultimoDia = Object.entries(E.estado.sessoes).filter(([d, m]) => m >= 5 && d < E.hoje()).map(([d]) => d).sort().at(-1);
-	const parado = ultimoDia ? Math.round((new Date(`${E.hoje()}T12:00`) - new Date(`${ultimoDia}T12:00`)) / 864e5) - 1 : 0;
-	const frase = fraseDoDia(E.hoje(), {seq, parado});
-	const xpTotal = plano.itens.filter((i) => !plano.feitos[chave(i)]).reduce((s, i) => s + xpPrevisto(i), 0) + (j.diasPlano[E.hoje()] ? 0 : 100);
-	const semana = [...Array(7)].map((_, k) => {
-		const d = new Date();
-		d.setDate(d.getDate() - 6 + k);
-		const kk = E.hoje(d);
-		const p = E.estado.planos[kk];
-		const feito = p && E.feitoNoPlano(p).pct >= 0.8;
-		const escudo = j.escudosUsados.includes(kk);
-		return `<div class="${escudo ? 'escudo' : feito ? 'feito' : ''} ${k === 6 ? 'hoje' : ''}">${'DSTQQSS'[d.getDay()]}<i>${escudo ? '🛡' : feito ? '✓' : ''}</i></div>`;
-	}).join('');
+	const firmes = H.semanasFirmes();
+	const semAtual = H.semana(H.segunda(E.hoje()));
+	const ex = H.eixosSemana();
+	const curva = H.curvaTempo();
+	const ant = curva.at(-2);
+	const delta = ex.tempo != null && ant != null ? ex.tempo - ant : null;
+	const proj = H.progressoProjeto();
+	const en = H.energia();
+	const presente = H.presenteHoje();
+	const minimo = plano.modo === 'minimo';
+	const diaN = H.diaDoCurso();
+	const frase = fraseDoDia(E.hoje(), {seq: E.sequencia(), parado: H.diasVazios() ?? 0});
+	const rt = retorno && H.TEXTO_RETORNO[retorno];
+	const grade = H.grade();
 	tela.innerHTML = `
 	<div class="topo">
-		<div><div class="marca-topo">${SIMBOLO}<span>RADIX</span></div><div class="saudacao">${oi} · ${new Date().toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'short'})}</div><h1>Hoje</h1></div>
+		<div><div class="marca-topo">${SIMBOLO}<span>RADIX</span></div><div class="saudacao tl">${new Date().toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'short'})}${diaN != null && diaN < 14 ? ` · dia ${diaN} de 14` : ''}</div></div>
 		<div class="status">
-			<div class="pilula fogo ${seq ? '' : 'apagado'}"><span class="ic">🔥</span><b class="num">${seq}</b></div>
-			${j.escudos ? `<div class="pilula"><span class="ic">🛡</span><b class="num">${j.escudos}</b></div>` : ''}
+			<div class="pilula firme ${firmes ? '' : 'apagado'}" title="semanas firmes seguidas"><span class="ic">◆</span><b class="num">${firmes}</b><small>sem</small></div>
 			<a class="anel-nivel" href="#perfil" title="Nível ${nv.n}">${anel(nv.frac)}<b>${nv.n}</b></a>
 		</div>
 	</div>
-	<p class="frase-dia entra">“${esc(frase)}”</p>
-	<div class="heroi entra">
-		<div class="linha-heroi">
-			<div class="anel-dia">${anel(f.pct, {tam: 92, esp: 8})}<b>${Math.round(f.pct * 100)}%</b><small>${f.feitos}/${f.total}</small></div>
+	<section class="cockpit entra">
+		<div class="cab"><span class="tl">PULSO · 7 DIAS</span><span class="tl ${semAtual.firme ? 'ouro' : ''}">SEMANA ${semAtual.dias}/${H.META_SEMANA}${semAtual.firme ? ' · FIRME' : ''}</span></div>
+		${svgPulso(H.pulso())}
+		<div class="leitura">
 			<div>
-				<h3>${f.pct >= 1 ? 'Treino concluído' : f.feitos ? 'Continue de onde parou' : 'Treino de hoje'}</h3>
-				<p class="sub">${plano.itens.length} etapas · ${E.estado.config.minutos} min · ${min} min feitos</p>
-				${xpTotal && f.pct < 1 ? `<span class="xp-tag">até +${xpTotal} XP</span>` : `<span class="xp-tag">+${J.xpHoje()} XP hoje</span>`}
+				<span class="tl">DESVIO · 7 DIAS</span>
+				<div class="numero-heroi num">${ex.tempo != null ? `<span>${fmt(ex.tempo, 1)}</span><small>ms</small>` : '<span class="apagado">—</span><small>ms</small>'}</div>
+				<span class="tl ${delta == null ? '' : delta <= 0 ? 'bom' : 'ruim'}">${delta == null ? (ex.takes ? `${ex.takes} takes · meta ≤ 12 ms` : 'sem takes medidos nesta semana') : `${delta <= 0 ? '▼' : '▲'} ${fmt(Math.abs(delta), 1)} ms vs semana passada`}</span>
 			</div>
+			<div class="lado-curva">${svgCurva(curva)}<span class="tl">8 SEMANAS</span></div>
 		</div>
-		<button class="principal grande" id="comecar">${f.pct >= 1 ? 'Ver resumo do dia' : f.feitos ? 'Continuar treino' : 'Começar treino'}</button>
-	</div>
+		<div class="eixos">${medidor('tempo', ex.tempo)}${medidor('notas', ex.notas)}${medidor('dinamica', ex.dinamica)}</div>
+	</section>
+	${rt ? `<div class="retorno entra ${retorno}"><b>${rt.t}</b><span>${rt.s}</span></div>` : ''}
+	${h.intencao ? `<p class="intencao entra"><span class="tl">SE… ENTÃO</span>${esc(E.frasePlano())}</p>` : ''}
+	${proj ? `<a class="projeto entra" href="#comeco?projeto">
+		<div class="cab"><span class="tl">PROJETO</span><span class="tl ${proj.ritmo === 'atrás' ? 'ruim' : 'ouro'}">${proj.ritmo === 'feito' ? 'CONCLUÍDO' : `${proj.restam >= 0 ? `${proj.restam} DIAS` : 'PRAZO VENCIDO'} · ${proj.ritmo.toUpperCase()}`}</span></div>
+		<h3>${esc(proj.nome)}</h3>
+		<div class="trilho-proj"><em style="width:${Math.round(proj.frac * 100)}%"></em><u style="left:${Math.round(Math.min(1, proj.esperado) * 100)}%"></u></div>
+		<span class="tl">${Math.round(proj.frac * 100)}% · a marca é onde você deveria estar hoje</span></a>` : `<a class="projeto vazio entra" href="#comeco?projeto"><span class="tl">PROJETO</span><h3>Defina um projeto com data</h3><span class="sub">Uma música inteira ou um módulo até uma data. É o que dá direção aos drills.</span></a>`}
+	${H.perguntarSubir() ? `<div class="pergunta entra"><b>7 dias, ${H.META_SEMANA}+ com presença.</b><span>Subir o plano de 20 para 30 minutos?</span><div class="botoes"><button class="botao" data-subir="0">Ficar em 20</button><button class="botao principal" data-subir="1">Subir para 30</button></div></div>` : ''}
+	<section class="armar entra">
+		${f.pct >= 1 || presente ? '' : `<div class="energia"><span class="tl">ENERGIA HOJE</span>${[['baixa', 'Baixa'], ['ok', 'Ok'], ['alta', 'Alta']].map(([k, t]) => `<button class="${en === k ? 'sel' : ''}" data-energia="${k}">${t}</button>`).join('')}</div>`}
+		<button class="principal grande" id="comecar">${f.pct >= 1 ? 'Ver resumo do dia' : minimo ? (f.feitos ? 'Plano mínimo feito · ver resumo' : 'Armar plano mínimo · 5 min') : f.feitos ? 'Continuar treino' : `Armar treino · ${E.minutosDoDia()} min`}</button>
+		${f.pct >= 1 || minimo ? '' : `<button class="minimo" id="minimo">Plano mínimo · 5 min <small>conta como dia</small></button>`}
+		<div class="tl status-dia">${f.feitos}/${f.total} ETAPAS · ${min} MIN HOJE${presente ? ' · PRESENÇA ✓' : ''}${plano.nivelamento ? ' · NIVELAMENTO' : ''}</div>
+	</section>
+	<p class="frase-dia entra">“${esc(frase)}”</p>
 	${cartaoTreinador()}
-	<div class="semana">${semana}</div>
+	<h2>Semanas firmes · 12 semanas</h2>
+	<div class="grade-semanas">${grade.map((s) => `<div class="${s.firme ? 'firme' : ''} ${s.atual ? 'atual' : ''} ${s.conserto ? 'consertada' : ''}" title="semana de ${s.seg}: ${s.dias} dias"><i style="--n:${Math.min(7, s.dias)}"></i><span>${s.dias || ''}</span></div>`).join('')}</div>
+	<p class="peq">Semana firme = ${H.META_SEMANA} dias com presença (5 min já contam). Fechou com 3? Um treino na segunda ou terça conserta.</p>
 	${E.latencia() == null ? `<a class="aviso" href="#ferramentas/calibrar"><b>Calibre ${E.saida() === 'alto' ? 'antes do primeiro take (30 s)' : `o ${E.SAIDAS[E.saida()].curto} (1 min, tocando junto)`}.</b> Sem isso o app mede a regularidade, mas não sabe se você está adiantado ou atrasado.</a>` : ''}
 	${precisaBackup() ? `<button class="aviso aviso-backup" id="bk-hoje"><b>💾 Seu progresso só existe neste celular.</b> ${E.estado.config.ultimoBackup ? `Último backup em ${E.estado.config.ultimoBackup}.` : 'Ainda sem backup.'} Toque para salvar no Google Drive, e-mail ou WhatsApp (1 toque).</button>` : ''}
-	<h2>Etapas</h2>
-	<div class="missoes">${plano.itens.map((i) => cartaoMissao(i, plano, prox)).join('')}</div>
-	<button class="fantasma-btn" id="refazer" style="width:100%">Sortear outro plano para hoje</button>`;
+	<h2>${minimo ? 'Plano mínimo' : 'Etapas'}</h2>
+	<div class="missoes">${(minimo ? plano.itens.filter((i) => i === (planoMinimoItem(plano))) : plano.itens).map((i) => cartaoMissao(i, plano, prox)).join('')}</div>
+	<div class="botoes">${minimo ? '<button class="fantasma-btn" id="completo">Voltar ao plano completo</button>' : '<button class="fantasma-btn" id="refazer">Sortear outro plano</button>'}<button class="fantasma-btn" id="nivelar">Nivelamento (10 min)</button></div>`;
 	$('#comecar').onclick = () => {
-		if (f.pct >= 1) return (location.hash = '#fim');
-		if (!f.feitos) P.dizer(P.inicioTreino(plano, seq), 'info');
+		if (f.pct >= 1 || (minimo && f.feitos)) return (location.hash = '#fim');
+		if (!f.feitos) P.dizer(P.inicioTreino(plano, firmes), 'info');
 		seguirTreino();
 	};
+	$$('#minimo').forEach((b) => (b.onclick = () => {
+		plano.modo = 'minimo';
+		E.salvar();
+		seguirTreino();
+	}));
+	$$('#completo').forEach((b) => (b.onclick = () => {
+		delete plano.modo;
+		E.salvar();
+		telaHoje();
+	}));
+	$$('[data-energia]').forEach((b) => (b.onclick = () => {
+		const v = b.dataset.energia;
+		H.escolherEnergia(v);
+		const p = f.feitos ? plano : E.refazerPlano();
+		if (v === 'baixa') p.modo = 'minimo';
+		else delete p.modo;
+		E.salvar();
+		navigator.vibrate?.(8);
+		telaHoje();
+	}));
+	$$('[data-subir]').forEach((b) => (b.onclick = () => {
+		H.responderSubir(b.dataset.subir === '1');
+		if (!f.feitos) E.refazerPlano();
+		telaHoje();
+	}));
 	$$('#bk-hoje').forEach((b) => (b.onclick = async () => {
 		await fazerBackup();
 		telaHoje();
 	}));
-	$('#refazer').onclick = () => {
+	$$('#refazer').forEach((b) => (b.onclick = () => {
 		E.refazerPlano();
+		telaHoje();
+	}));
+	$('#nivelar').onclick = () => {
+		if (f.feitos && !confirm('Trocar o plano de hoje pelo nivelamento? O que já foi feito continua contando.')) return;
+		E.planoNivelamento();
 		telaHoje();
 	};
 	animar();
 }
+// ---------- Começo (dia 0) e projeto ----------
+// Frase "se... então" (gatilho, lugar e plano para o dia ruim), horário, projeto com data e o
+// nivelamento. Com ?projeto, só o projeto.
+function telaComeco(_, q) {
+	const h = H.habito();
+	const soProjeto = q?.has('projeto');
+	const i = h.intencao ?? {depois: '', onde: '', obstaculo: 'estiver exausto'};
+	const p = h.projeto ?? {};
+	const c = E.estado.config;
+	const daqui = (n) => H.somaDias(E.hoje(), n);
+	const modA = E.moduloAtivo('A'), modB = E.moduloAtivo('B');
+	const mv = E.musicaDaVez();
+	const opcoes = [
+		...E.programa.modulos.map((m) => ({v: `modulo:${m.id}`, t: `Módulo ${m.id.toUpperCase()} · ${m.titulo}${m === modA || m === modB ? ' (ativo)' : ''}`})),
+		...(E.repertorio?.musicas ?? []).filter((m) => E.musicaAberta(m) || E.musicaTirada(m.id)).map((m) => ({v: `musica:${m.id}`, t: `Tirar de ouvido · ${m.titulo} (${m.artista})`})),
+	];
+	const alvoAtual = p.alvo ? `${p.alvo.tipo}:${p.alvo.id}` : modA ? `modulo:${modA.id}` : mv ? `musica:${mv.id}` : opcoes[0]?.v;
+	tela.innerHTML = `
+	<div class="topo"><div><div class="marca-topo">${SIMBOLO}<span>RADIX</span></div><h1>${soProjeto ? 'Projeto' : 'Dia 0'}</h1></div></div>
+	${soProjeto ? '' : `<p class="sub entra">Quatro decisões, 2 minutos. Elas valem mais que qualquer força de vontade: quem escreve quando, onde e o que fazer no dia ruim tem bem mais chance de cumprir.</p>
+	<section class="passo entra"><span class="tl">1 · SE… ENTÃO</span>
+		<label>Depois de <input id="c-depois" placeholder="jantar" value="${esc(i.depois)}"></label>
+		<label>onde <input id="c-onde" placeholder="no quarto, com o baixo já no suporte" value="${esc(i.onde)}"></label>
+		<p class="sub">…ligo o baixo e abro o Radix.</p>
+		<label>Se eu <input id="c-obst" value="${esc(i.obstaculo)}"></label>
+		<p class="sub">…faço o plano mínimo de 5 minutos. Ele conta como dia.</p>
+	</section>
+	<section class="passo entra"><span class="tl">2 · HORA E DIAS</span>
+		<div class="linha-campos"><label>Lembrete <input type="time" id="c-hora" value="${esc(c.lembrete)}"></label>
+		<label>Plano <select id="c-min">${[20, 30, 45, 60].map((m) => `<option value="${m}" ${m === (h.onboarding ? c.minutos : 20) ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div>
+		<div class="dias-sel">${'DSTQQSS'.split('').map((l, k) => `<button type="button" class="${c.dias.includes(k) ? 'sel' : ''}" data-dia="${k}">${l}</button>`).join('')}</div>
+		<p class="sub">Comece com 20. No dia 8, se você tiver 4 dias de presença, o app pergunta se sobe para 30.</p>
+	</section>`}
+	<section class="passo entra"><span class="tl">${soProjeto ? '' : '3 · '}PROJETO COM DATA</span>
+		<label>Alvo <select id="c-alvo">${opcoes.map((o) => `<option value="${o.v}" ${o.v === alvoAtual ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label>
+		<label>Nome (opcional) <input id="c-ptit" placeholder="ex.: fechar o relógio interno" value="${esc(p.titulo ?? '')}"></label>
+		<label>Data <input type="date" id="c-pdata" value="${esc(p.data ?? daqui(56))}" min="${daqui(14)}"></label>
+		<p class="sub">De 6 a 10 semanas. A barra já começa com o que você domina, e a marca mostra onde você deveria estar no dia.</p>
+	</section>
+	${soProjeto ? '' : `<section class="passo entra"><span class="tl">4 · NIVELAMENTO</span>
+		<p class="sub">10 minutos, uma etapa de cada eixo (tempo, notas, groove, ouvido). Os primeiros takes viram o seu "antes" para sempre.</p>
+	</section>`}
+	<div class="botoes">${soProjeto ? `<a class="botao" href="#hoje">Cancelar</a>${h.projeto ? '<button class="botao" id="c-limpar">Sem projeto</button>' : ''}` : ''}<button class="principal grande" id="c-ok">${soProjeto ? 'Salvar projeto' : 'Começar o nivelamento'}</button></div>
+	${soProjeto ? '' : '<button class="fantasma-btn" id="c-ics" style="width:100%">Baixar o lembrete para o calendário</button>'}`;
+	$$('[data-dia]').forEach((b) => (b.onclick = () => b.classList.toggle('sel')));
+	const ler = () => {
+		if (!soProjeto) {
+			const depois = $('#c-depois').value.trim();
+			if (depois) h.intencao = {depois, onde: $('#c-onde').value.trim(), obstaculo: $('#c-obst').value.trim() || 'estiver exausto'};
+			c.lembrete = $('#c-hora').value || c.lembrete;
+			c.minutos = Number($('#c-min').value);
+			const dias = $$('[data-dia].sel').map((b) => Number(b.dataset.dia));
+			if (dias.length) c.dias = dias;
+		}
+		const [tipo, id] = $('#c-alvo').value.split(':');
+		const data = $('#c-pdata').value;
+		if (data && data > E.hoje()) h.projeto = {titulo: $('#c-ptit').value.trim(), alvo: {tipo, id}, data, criado: h.projeto?.alvo?.id === id ? h.projeto.criado : E.hoje()};
+		E.salvar();
+	};
+	$$('#c-ics').forEach((b) => (b.onclick = () => {
+		ler();
+		baixar('radix-lembrete.ics', E.arquivoLembrete(), 'text/calendar');
+	}));
+	$$('#c-limpar').forEach((b) => (b.onclick = () => {
+		delete h.projeto;
+		E.salvar();
+		location.hash = '#hoje';
+	}));
+	$('#c-ok').onclick = () => {
+		if (!soProjeto && !$('#c-depois').value.trim()) return toast('✎', 'Falta o gatilho', 'Escreva depois de quê você vai tocar. É o item que mais pesa.');
+		ler();
+		if (!soProjeto) {
+			h.onboarding = true;
+			h.inicio ??= E.hoje();
+			E.salvar();
+			E.planoNivelamento();
+		}
+		location.hash = '#hoje';
+	};
+}
+
 function cartaoMissao(i, plano, prox) {
 	const feito = plano.feitos[chave(i)];
 	if (i.tipo === 'escudo') return `<div class="missao feito entra"><div class="icone">🛡</div><div><div class="papel">Escudo usado</div><h3>Sequência protegida</h3></div><div></div></div>`;
@@ -1082,14 +1272,20 @@ function telaFim() {
 	const nv = J.nivel();
 	const conq = Object.entries(J.estadoJogo().conquistas).filter(([, d]) => d === E.hoje()).map(([id]) => J.CONQUISTAS.find((c) => c.id === id)).filter(Boolean);
 	tela.innerHTML = `<div class="heroi entra" style="text-align:center">
-		<p class="peq">${f.pct >= 1 ? 'TREINO CONCLUÍDO' : 'RESUMO DE HOJE'}</p>
+		<p class="peq">${f.pct >= 1 ? 'TREINO CONCLUÍDO' : plano.modo === 'minimo' && f.feitos ? 'PLANO MÍNIMO FEITO · O DIA CONTA' : 'RESUMO DE HOJE'}</p>
 		<div class="grande-num num" style="font-family:var(--titulo);font-size:76px;font-weight:700;line-height:1;margin:6px 0">+<span data-conta="${J.xpHoje()}">0</span></div>
 		<p class="sub">XP hoje · nível ${nv.n}, ${esc(nv.titulo)} · faltam ${nv.falta} XP</p>
 	</div>
-	<div class="medidas"><div><span>Takes</span><b>${hist.length}</b></div><div><span>Aprovados</span><b>${aprov}</b></div><div><span>Sequência</span><b>${E.sequencia()} 🔥</b></div></div>
+	<div class="medidas"><div><span>Takes</span><b>${hist.length}</b></div><div><span>Aprovados</span><b>${aprov}</b></div><div><span>Semanas firmes</span><b>${H.semanasFirmes()} ◆</b></div></div>
 	<div class="medidas"><div><span>Minutos</span><b>${Math.round(E.estado.sessoes[E.hoje()] ?? 0)}</b></div><div><span>Etapas</span><b>${f.feitos}/${f.total}</b></div><div><span>Combo máx.</span><b>${J.estadoJogo().comboMax}</b></div></div>
 	${conq.length ? `<h2>Conquistas de hoje</h2><div class="medalhas">${conq.map((c) => `<div class="medalha-g tem"><i>${c.icone}</i>${esc(c.nome)}</div>`).join('')}</div>` : ''}
+	${plano.modo === 'minimo' && f.pct < 1 ? '<button class="principal grande" id="fim-mais" style="margin-top:14px">Tenho mais tempo · seguir o plano completo</button>' : ''}
 	<div class="botoes"><a class="botao" href="#ferramentas/braco">Jogo do braço</a><a class="botao principal" href="#mapa">Ver o mapa</a></div>`;
+	$$('#fim-mais').forEach((b) => (b.onclick = () => {
+		delete plano.modo;
+		E.salvar();
+		seguirTreino();
+	}));
 	if (f.pct >= 1) setTimeout(() => confete(90), 300);
 	animar();
 }
@@ -2276,7 +2472,7 @@ function telaPerfil() {
 		<p class="sub"><span class="num">${nv.xp}</span> XP · faltam <span class="num">${nv.falta}</span> para o nível ${nv.n + 1}${nv.proxTitulo ? ` · ${esc(nv.proxTitulo[1])} no nível ${nv.proxTitulo[0]}` : ''}</p>
 		<div class="escada">${J.TITULOS.map(([l, t]) => `<span class="${nv.n >= l ? 'f' : ''}">${l} ${esc(t)}</span>`).join('')}</div>
 	</div>
-	<div class="medidas"><div><span>Prática</span><b>${Math.floor(totalMin / 60)}h${String(totalMin % 60).padStart(2, '0')}</b></div><div><span>Takes</span><b>${takes}</b></div><div><span>Sequência</span><b>${E.sequencia()}🔥</b></div></div>
+	<div class="medidas"><div><span>Prática</span><b>${Math.floor(totalMin / 60)}h${String(totalMin % 60).padStart(2, '0')}</b></div><div><span>Takes</span><b>${takes}</b></div><div><span>Semanas firmes</span><b>${H.semanasFirmes()}◆</b></div></div>
 	<h2>Habilidades</h2><div class="cartao">${radarSvg(J.radar())}</div>
 	<h2>Conquistas · ${Object.keys(j.conquistas).length}/${J.CONQUISTAS.length}</h2>
 	<div class="medalhas">${J.CONQUISTAS.map((x) => `<div class="medalha-g ${j.conquistas[x.id] ? 'tem' : ''}" title="${esc(x.desc)}"><i>${x.icone}</i>${esc(x.nome)}</div>`).join('')}</div>
@@ -2428,7 +2624,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 	if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 	navigator.storage?.persist?.();
 	A.preferencias.click = E.estado.config.somClick ?? 'claves';
-	if (J.protegerSequencia()) setTimeout(() => toast('🛡', 'Escudo usado', 'Ontem ficou sem treino; a sequência foi protegida.'), 800);
+	J.protegerSequencia(); // a sequência diária segue só por baixo (conquistas); o que aparece são as semanas firmes
 	// o áudio só pode começar depois de um toque; os sons leves já vão sendo carregados
 	document.addEventListener('pointerdown', () => A.preparar([...A.GRUPOS.click, ...A.GRUPOS.ui]).catch(() => {}), {once: true});
 	A.preferencias.entrada = E.estado.config.entrada ?? '';

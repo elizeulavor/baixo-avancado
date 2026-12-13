@@ -1,5 +1,6 @@
 // Treinador: lê os números do aluno e diz, sem rodeio, o foco do dia, por quê, e o que está em jogo.
 // Só conclui o que os dados mostram; com poucos dados, diz que faltam dados.
+import * as H from './habito.js';
 import * as E from './estado.js';
 import * as J from './jogo.js';
 
@@ -95,16 +96,15 @@ export function mensagemDoDia() {
 	const a = analise();
 	const plano = E.planoDoDia();
 	const f = E.feitoNoPlano(plano);
-	const seq = E.sequencia();
 	const meta = metaSemanal();
-	const hora = new Date().getHours();
 	const linhas = [];
-	// 1. o que está em jogo hoje
-	if (f.pct >= 0.8) linhas.push({ic: '✓', txt: `Treino de hoje feito. Sequência: ${seq} ${seq === 1 ? 'dia' : 'dias'}.`});
-	else if (seq > 0) {
-		const faltam = Math.ceil(0.8 * f.total) - f.feitos;
-		linhas.push({ic: '🔥', txt: `${seq} ${seq === 1 ? 'dia' : 'dias'} seguidos. Faltam ${faltam} ${faltam === 1 ? 'etapa' : 'etapas'} para chegar a ${seq + 1}${hora >= 20 ? '; o dia está acabando' : ''}.`, alerta: hora >= 20});
-	} else linhas.push({ic: '▶', txt: a.nTakes ? 'Sequência zerada. Um treino hoje recomeça a contagem.' : 'Primeiro dia: calibre, grave um take e veja os números.'});
+	// 1. o que está em jogo hoje (semanas firmes; nunca "sequência zerada": quebra derruba a volta)
+	const sem = H.semana(H.segunda(E.hoje()));
+	const falta = Math.max(0, H.META_SEMANA - sem.dias);
+	if (H.presenteHoje()) linhas.push({ic: '◆', txt: sem.firme ? `Presença de hoje registrada. Semana firme (${sem.dias} dias).` : `Presença de hoje registrada. Semana: ${sem.dias}/${H.META_SEMANA}.`});
+	else if (!a.nTakes) linhas.push({ic: '▶', txt: 'Primeiro dia: calibre, grave um take e veja os números.'});
+	else if (sem.firme) linhas.push({ic: '◆', txt: `Semana já firme (${sem.dias} dias). Hoje é ganho, não obrigação: 5 minutos contam.`});
+	else linhas.push({ic: '◆', txt: `Semana em ${sem.dias}/${H.META_SEMANA}. Faltam ${falta} ${falta === 1 ? 'dia' : 'dias'} com presença, e 5 minutos já contam.`});
 	// 2. foco técnico com base nos takes
 	if (a.recentes < 5) linhas.push({ic: '📏', txt: `Ainda poucos takes (${a.recentes}) para eu apontar tendência. Grave pelo menos 5 hoje.`});
 	else if (a.travado) {

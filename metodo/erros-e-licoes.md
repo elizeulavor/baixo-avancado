@@ -59,3 +59,5 @@ Cada linha: data, o que aconteceu, a regra que ficou.
   traço gigante. Regra: em coordenada de SVG, só número (Math.round), nunca toFixed antes de somar.
 - 2026-10-18: no jogo de leitura, acerto no último quarto de segundo agendava a próxima nota por
   cima da tela de resultado. Regra: todo setTimeout de rodada confere se a rodada ainda está ativa.
+- 2026-12-13: classe nova `.medidor` no cockpit herdou o gradiente do medidor antigo do take. Regra:
+  antes de criar classe CSS, procurar o nome em `app.css` (as do Radix 2 ficam no fim do arquivo).
